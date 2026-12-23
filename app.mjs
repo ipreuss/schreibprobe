@@ -47,7 +47,7 @@ $('dialog').onclose = () => {
   $('#dialog').replaceChildren()
 }
 const phone = () => $('#menu').offsetWidth > 0
-let book, s, play, prefs, views, positions, caret, comment
+let book, s, play, prefs, views, positions, caret, comment, showPrevious
 const storage = files({el,button,dialog,close,refresh})
 function refresh(next,state,reset) {
   if (!book) {
@@ -61,6 +61,7 @@ function refresh(next,state,reset) {
     positions = {}
     caret = {}
     comment = null
+    showPrevious = false
   }
   draw()
   if (s.active !== book.pkg.blocks[0].id) focusHere()
@@ -346,6 +347,7 @@ function card(id,answer=false,scene=null) {
   const noted = s.notes[id]?.text || (onStage(id) && s.notes[edge(parent(id),id)]?.text)
   label.append(el('b',id),play ? '' : b.title,el('span',(noted ? '✎ ' : '')+(s.status[id] || '')))
   content.append(label)
+  if (!play && prefs.Regie.has(id)) node.append(direction(b))
   if (answer) {
     const row = el('div',null,'answer')
     const pencil = button('✎',() => edit(id))
@@ -383,7 +385,7 @@ function card(id,answer=false,scene=null) {
     content.append(text)
   }
   if (prefs.Original.has(id)) node.append(el('p','Original\n'+(play ? spoken(book.values[id]) : book.values[id]),'guide original'))
-  if (prefs.Regie.has(id)) node.append(direction(b))
+  if (play && prefs.Regie.has(id)) node.append(direction(b))
   if (b.caption && !scene) {
     node.append(details('Spielbild ansehen',b.png ? picture(b) : el('p','Bild fehlt.'),el('figcaption',b.caption)))
   }
@@ -413,10 +415,12 @@ function game(main) {
   const id = current()
   const {choices,scene} = book.byId.get(id)
   const prev = s.trail.at(-2)
+  let context
   if (prev && (s.back || pathsTo(book,s,id).length > 1 || book.answers.has(prev))) {
-    const context = el('div',null,'context')
-    context.append(el('small',edge(prev,id)),el('p',spoken(s.text[prev]),'prose'))
-    main.append(context)
+    context = details('Vorheriger Dialog',el('small',edge(prev,id)),el('p',spoken(s.text[prev]),'prose'))
+    context.className = 'context'
+    context.open = showPrevious
+    context.ontoggle = () => { showPrevious = context.open }
   }
   const source = book.byId.get(scene)
   const moment = card(id,false,source?.png ? source : null)
@@ -439,6 +443,7 @@ function game(main) {
   const last = rewind(book,s.trail)
   if (last) footer.append(button('Zur letzten Wahl',() => move(last)))
   if (pathsTo(book,s,id).length > 1) footer.append(button('Andere Antwort ausprobieren',() => ways(id)))
+  if (context) main.append(context)
   main.append(footer)
 }
 function draw() {
@@ -447,7 +452,7 @@ function draw() {
     close()
   }
   play = s.mode === 'Spiel'
-  prefs = views[s.mode] ??= {Original:new Set(),Regie:new Set()}
+  prefs = views[s.mode] ??= {Original:new Set(),Regie:new Set(play ? [] : book.byId.keys())}
   $('#modes').replaceChildren(...['Manuskript','Spiel'].map(m => button(m,() => switchMode(m),null,s.mode === m)))
   sidebar()
   const main = $('main')
