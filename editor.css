@@ -1,0 +1,196 @@
+:root {
+  --ink:#233931; --green:#245344; --muted:#54665d; --line:#d8dace;
+  --paper:#fffcf5; --wash:#e5eee4; --rust:#8b4526;
+  color:var(--ink); background:#f6f3eb; font:16px/1.5 system-ui,sans-serif;
+  scroll-padding:145px 0 90px;
+}
+* {box-sizing:border-box}
+body,h1,h2,h3,p,figure {margin:0}
+button,select,textarea {font:inherit; border:1px solid var(--line); background:var(--paper); color:var(--green); border-radius:9px; max-width:100%}
+button,select,summary {font-size:.92rem; font-weight:550; padding:9px 13px; min-height:44px; min-width:44px; cursor:pointer; touch-action:manipulation}
+/* WebKit ignores min-height on native selects. */
+select {appearance:none; padding-right:32px; background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23245344' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 11px center/12px 8px}
+button:hover,summary:hover {background:#e5ede0}
+button[aria-pressed=true],.primary {background:var(--green); color:white; border-color:var(--green)}
+.primary:hover {background:#153b32}
+:focus-visible {outline:3px solid #bb642c; outline-offset:3px}
+header,nav,#files,.row,.brand {display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+header {padding:14px 3.5vw; gap:12px; background:var(--paper); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2}
+.brand {font:bold 23px/1.1 Georgia,serif; color:var(--green); gap:10px; margin-right:3vw}
+.brand small,.overline {display:block; font:600 11px/1.7 system-ui; letter-spacing:.15em; text-transform:uppercase; color:var(--rust)}
+nav {background:#efece4; padding:4px; border-radius:12px}
+nav button,.plain {border-color:transparent; background:transparent}
+#background {background:#f9ecd4; color:#743a21; border-color:#d6b98a}
+#background svg {vertical-align:middle; margin-right:4px}
+#background:hover {background:#f2deb9}
+#files {margin-left:auto}
+#notice {text-align:right; color:var(--muted); font-size:.84rem; padding:8px 4vw}
+#notice.warn {background:#ffdfba; color:#673113}
+#layout {display:grid; grid-template-columns:235px minmax(0,760px); gap:clamp(20px,4vw,70px); margin:1.6rem auto 7rem; width:min(92%,1090px); justify-content:center}
+aside {position:sticky; top:125px; align-self:start; max-height:calc(100dvh - 145px); overflow:auto; padding:5px}
+aside button,aside select {width:100%; text-align:left}
+aside details {margin:14px 0; border-top:1px solid var(--line)}
+aside label {display:block; margin:9px 0; font-size:.9rem}
+summary {padding-left:4px; color:var(--green)}
+h1,h2 {font:normal clamp(30px,3vw,42px)/1.16 Georgia,serif; margin:5px 0 18px; letter-spacing:-.02em}
+.title:has(button) {display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:6px}
+.title button {grid-column:2; grid-row:1/3; margin-bottom:8px; padding:8px 10px}
+h2 {font-size:26px; margin:30px 0 12px}
+h3 {font-size:.98rem; margin:12px 0 5px}
+p {margin:8px 0 14px; white-space:pre-wrap; overflow-wrap:anywhere}
+small,.hint,figcaption {font-size:.88rem; color:var(--muted)}
+main,article,.option,dialog {min-width:0; overflow-wrap:anywhere}
+article {padding:18px 22px; background:var(--paper); border:1px solid var(--line); border-radius:14px; margin:10px 0; scroll-margin-top:12px}
+.active {border-color:#6a8b73; box-shadow:inset 4px 0 #518064,0 4px 16px #40331d08}
+.option {border-left:3px solid #bbac8d; padding-left:16px; margin:20px 0}
+.option article {margin:4px 0}
+.identifier {font-size:.86rem; font-weight:600; color:var(--muted); display:flex; gap:10px; align-items:baseline; margin-bottom:8px}
+.identifier b {color:var(--rust); letter-spacing:.06em}
+.identifier span {margin-left:auto; font-size:.8rem}
+.prose,textarea {width:100%; padding:5px 0; font:20px/1.58 Georgia,serif; color:#252e29; white-space:pre-wrap; text-align:left; overflow-wrap:anywhere}
+textarea {display:block; padding:12px; background:white; resize:vertical; min-height:110px}
+.prose:hover {background:#f6f3ea}
+.tools {border-top:1px solid var(--line); margin-top:14px; padding-top:12px}
+.tools button {padding:8px}
+details.extra,.guide,.context {margin:12px 0; background:#edf0e7; padding:9px 15px; border-radius:9px}
+.context {border-left:3px solid #8e9b77}
+.context .prose {font-size:18px}
+.guide {font-size:.95rem}
+.original {background:#f5eee2}
+img {width:100%; display:block; border-radius:8px; margin:8px 0}
+.play .prose {font-size:23px}
+.play article {padding:clamp(18px,3vw,36px)}
+.play .answer {display:flex; gap:10px; align-items:center}
+.answer .prose {background:var(--wash); padding:12px; font-size:19px}
+.answer .prose:hover {background:#cedecc}
+.play .answerbox {padding:12px 18px}
+footer {margin:20px 0}
+dialog {width:min(94%,650px); max-height:88dvh; border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:16px; padding:24px}
+dialog::backdrop {background:#17291f77}
+dialog h2 {margin-top:0}
+dialog button {margin:5px 5px 5px 0}
+dialog form {margin-top:15px}
+dialog:has(.full-shot) {width:min(96vw,1212px); padding:12px; max-height:97dvh}
+dialog:has(.full-shot) h2 {position:absolute; width:1px; height:1px; overflow:hidden}
+dialog:has(.full-shot) form {text-align:right; margin:6px 0 0}
+dialog:has(.full-shot) button {margin:0}
+.full-shot {margin:0; object-fit:contain; max-height:calc(97dvh - 84px)}
+dialog:has(.reference) {width:min(94%,710px); padding:0 24px}
+dialog:has(.reference) h2 {position:sticky; top:0; background:var(--paper); padding:20px 115px 15px 0}
+dialog:has(.reference) form {position:sticky; bottom:0; background:var(--paper); padding:6px 0; text-align:right}
+.reference details {border-top:1px solid var(--line)}
+.reference summary {font-size:1rem}
+.reference details p {margin:4px 8px 20px}
+.guide p {margin:6px 0 10px}
+.guide strong {color:var(--green)}
+label:has(input) {display:flex; align-items:center; gap:8px; min-height:44px}
+input[type=checkbox] {width:20px; height:20px; accent-color:var(--green)}
+@media(max-width:1170px) {
+  header {padding:9px 2vw; gap:6px}
+  .brand {font-size:18px; margin-right:0}
+  header button {font-size:.85rem; padding:7px 9px}
+  #layout {grid-template-columns:195px minmax(0,1fr); width:95%; gap:16px}
+}
+@media(max-width:990px) {
+  .brand {margin-right:auto}
+  #files {width:100%; justify-content:flex-end}
+  #notice {text-align:left}
+  #layout {margin-top:10px}
+  aside {top:140px; max-height:calc(100dvh - 150px)}
+  article {padding:16px}
+}
+#notice.warn {position:sticky; bottom:0; top:82px; z-index:1}
+@media(max-width:990px) {#notice.warn {top:120px}}
+
+/* The caption area grows with the draft. The illustration never receives text pixels. */
+#layout:has(.illustrated) {margin-top:0}
+.play:has(.illustrated) h1 {font-size:26px; margin-bottom:12px}
+.play .illustrated {container-type:inline-size; padding:0; border:0; box-shadow:none; background:transparent}
+.stage {position:relative; isolation:isolate; display:grid; align-items:end; min-height:69.49cqw; padding-top:48px;
+  background:#e9d8b8; border-radius:16px; overflow:hidden; box-shadow:0 3px 14px #48291520}
+.stage>img {position:absolute; inset:0; margin:0; border-radius:0; z-index:-1; height:min(100%,76cqw); object-fit:cover; object-position:right top}
+.enlarge {position:absolute; top:12px; left:16px; padding:6px 12px; font-size:.8rem; color:#fff; background:#25382dd9; border-color:#ffffff80}
+.enlarge:hover {background:#173227}
+.paper {margin:16px; width:60%; padding:16px 18px; border:1px solid #fff3ce; border-radius:12px;
+  background:linear-gradient(115deg,#fff7e2fc,#fff2d6f5); box-shadow:0 3px 18px #3a21142b}
+.paper .identifier {font-size:.77rem; margin-bottom:4px}
+.paper .prose {font-size:19px; line-height:1.38; padding:0; white-space:pre-wrap}
+.paper .prose:hover {background:#e5d4ac66}
+.paper .next {display:block; margin:8px 0 0 auto}
+.paper .answerbox {padding:6px 0 0; margin:6px 0 0; background:transparent; border:0; border-top:1px solid #c5aa7c; border-radius:0; box-shadow:none}
+.paper .answerbox {display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:8px}
+.paper .answerbox>* {grid-column:1/-1}
+.paper .answerbox>.identifier {grid-column:1; display:block; margin:0}
+.paper .answerbox>.identifier span {display:block}
+.paper .answerbox>.answer {grid-column:2; gap:6px}
+.paper .answerbox textarea {margin-top:8px}
+.paper .answer .prose {padding:6px 10px; font-size:17px; background:#fffbefbd; border-color:#d9c6a0}
+.paper .answer .prose:hover {background:#fff}
+.paper .answerbox.active .identifier {text-decoration:underline}
+.illustrated>.tools {border-top:0; padding:0}
+.illustrated>.tools .plain {margin-left:auto}
+.stage.missing {min-height:auto; padding:10px}
+.stage.missing .paper {width:auto; margin:0}
+@container (max-width:660px) {
+  .stage {min-height:0; padding:0; background:var(--paper)}
+  .stage>img {position:static; height:48cqw; object-position:center 12%}
+  .stage .enlarge {top:8px; left:8px}
+  .paper {width:100%; margin:-12px 0 0; padding:14px; background:#fff4dd}
+  .paper .prose {font-size:18px}
+}
+
+#menu,.mobile {display:none}
+dialog:has(aside) {padding:0 16px}
+dialog aside {position:static; max-height:none; padding:0}
+dialog #files {display:grid; grid-template-columns:1fr; margin:4px 0 16px}
+dialog #files button,dialog aside button {margin:0}
+dialog:has(aside) h2 {margin-top:14px}
+dialog:has(aside) form {position:sticky; bottom:0; text-align:right; background:var(--paper)}
+@media(max-width:700px), (max-width:960px) and (max-height:510px) {
+  :root {scroll-padding:76px 0 12px}
+  body:has(dialog[open]) {overflow:hidden}
+  button,select,summary {min-height:48px; min-width:48px}
+  button,summary {overflow-wrap:anywhere}
+  header {gap:4px; justify-content:space-between; padding:4px 2vw}
+  #modes:empty,header:has(#background:not([hidden])) :is(.brand,#files),#layout>aside {display:none}
+  #background:not([hidden])+#menu,.mobile {display:inline}
+  #modes {padding:2px; gap:0; flex-wrap:nowrap}
+  header button {font-size:clamp(13px,3.8vw,16px); padding:4px clamp(4px,1.7vw,12px)}
+  #background svg {display:none}
+  #files {width:auto}
+  #notice {font-size:13px; padding:6px 3vw}
+  #notice.warn {top:61px}
+  #layout {display:block; margin-top:0; width:min(94%,650px)}
+  h1,.play:has(.illustrated) h1 {font-size:24px; margin:2px 0 10px}
+  article {padding:12px}
+  .option {padding-left:8px}
+  .prose,.play .prose,textarea {font-size:18px; line-height:1.45}
+  textarea {max-height:50dvh; min-height:min(110px,50dvh); padding:9px}
+  .paper .answerbox {column-gap:5px}
+  .paper .answerbox>.identifier {max-width:4.5rem}
+  .answer button:not(.prose) {padding:0; font-size:20px; flex:none}
+  label:has(input) {min-height:48px}
+  input[type=checkbox] {flex:none}
+  .tools {gap:6px}
+  .tools button,.tools select {flex:auto}
+  .context {padding:6px 10px; margin:8px 0}
+  .context p.prose {font-size:16px; margin:0}
+  dialog {padding:15px; max-height:94dvh; overscroll-behavior:contain}
+  dialog:has(.reference) {padding:0 14px}
+  dialog:has(.reference) h2 {padding:12px 0; margin-bottom:0}
+  .guide {padding:8px 10px}
+}
+@media(min-width:600px) and (max-width:960px) and (max-height:510px) {
+  #layout {width:96%}
+  .stage:not(.missing) {grid-template-columns:40% minmax(0,1fr); align-items:start; background:#fff4dd; padding:0; min-height:0}
+  .stage>img {position:static; width:100%; height:auto}
+  .paper {width:100%; margin:0; padding:10px}
+  .stage .enlarge {top:5px; left:5px}
+  header {justify-content:center; gap:16px}
+}
+/* With strongly enlarged text the header wraps and would cover the field being typed in. */
+@media(max-width:300px) {
+  :root {scroll-padding:12px 0}
+  header {position:static}
+  #notice.warn {top:0}
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<title>Wurzelwërk · Schreibprobe</title>
+<link rel="stylesheet" href="./editor.css">
+<script type="module" src="./app.mjs"></script>
+<header>
+  <div class="brand"><svg width="35" height="40" viewBox="0 0 35 40" aria-hidden="true">
+    <path fill="currentColor" d="M17 24Q0 24 2 7Q18 7 17 24M18 18Q16 3 33 1Q33 17 18 18"/>
+    <path stroke="currentColor" fill="none" stroke-width="1.8" d="M18 16V38M18 24Q16 31 5 34M18 26L29 32M12 30L11 37M23 29L25 37"/>
+  </svg><div>Wurzelwërk<small>Schreibprobe</small></div></div>
+  <nav id="modes"></nav>
+  <button id="background" hidden aria-haspopup="dialog">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/>
+    </svg>
+    Hintergrund
+  </button>
+  <button id="menu" aria-haspopup="dialog">Menü</button>
+  <div id="files"><button id="open">Paket öffnen</button></div>
+  <input id="file" type="file" hidden>
+</header>
+<div id="notice" role="status"></div>
+<div id="layout">
+  <aside></aside>
+  <main><h1>Schreibprobe</h1><p>Öffne dein Paket oder einen gesicherten Arbeitsstand. Alles bleibt auf diesem Gerät.</p></main>
+</div>
+<dialog><div id="dialog"></div><form method="dialog"><button>Schließen</button></form></dialog>
+</html>
