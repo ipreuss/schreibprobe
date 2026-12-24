@@ -2,6 +2,12 @@ import {check, initial, prepare, validate, readCopy, renderCopy, questions} from
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
+  // Without a type list Android browsers also offer to record sound and ask for the
+  // microphone first. The generic type keeps every file selectable in Chrome there.
+  // Other systems get no list: it could grey out .schreibprobe and .arbeit files.
+  if (/Android/.test(navigator.userAgent)) {
+    input.accept = 'application/octet-stream,application/json,text/markdown,text/plain'
+  }
   const notice = document.querySelector('#notice')
   let book, state, key, saved, verified, conflict
   const report = (message, warn=false) => {
