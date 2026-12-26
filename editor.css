@@ -146,7 +146,8 @@ input[type=checkbox] {width:20px; height:20px; accent-color:var(--green)}
 .paper .identifier {font-size:.77rem; margin-bottom:4px}
 .paper .prose {font-size:19px; line-height:1.38; padding:0; white-space:pre-wrap}
 .paper .prose:hover {background:#e5d4ac66}
-.paper .next {display:block; margin:8px 0 0 auto}
+.onward {justify-content:flex-end}
+.paper .onward {margin-top:8px}
 .paper .answerbox {padding:6px 0 0; margin:6px 0 0; background:transparent; border:0; border-top:1px solid #c5aa7c; border-radius:0; box-shadow:none}
 .paper .answerbox {display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:8px}
 .paper .answerbox>* {grid-column:1/-1}

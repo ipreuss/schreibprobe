@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-115450'
-import {files} from './files.mjs?v=20261226-115450'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-115955'
+import {files} from './files.mjs?v=20261226-115955'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -577,6 +577,28 @@ function restart(style) {
   node.setAttribute('aria-label','Zum Anfang')
   return node
 }
+// From a reaction straight to the reaction to the next answer of the same question.
+function nextReaction(id) {
+  const at = s.trail.findLastIndex(key => book.answers.has(key))
+  if (at < 1) return null
+  const prompt = s.trail.slice(0,at)
+  const groups = book.byId.get(prompt.at(-1)).choices
+  if (!groups.some(group => group[0] === s.trail[at] && group.includes(id))) return null
+  const from = {...s,trail:prompt}
+  const routes = possible(book,from)
+  const options = groups.map(([option]) => option).filter(option => routes.some(r => r.ids[at] === option))
+  const next = options[options.indexOf(s.trail[at])+1]
+  if (!next) return null
+  const node = button('Nächste Antwort →',() => {
+    const writing = s.editing.includes(id)
+    const trail = advance(book,from,next)
+    if (writing) s.editing = [...new Set([...s.editing.filter(key => key !== id),trail.at(-1)])]
+    move(trail)
+    if (writing) focusHere(true)
+  })
+  node.title = next+' · '+spoken(s.text[next])
+  return node
+}
 function game(main) {
   const id = current()
   const {choices,scene} = book.byId.get(id)
@@ -607,7 +629,11 @@ function game(main) {
     }
   } else if (routes[0].ids.length > s.trail.length) {
     const controls = paper || footer
-    controls.append(button('Weiter →',() => move(advance(book,s)),'primary next'))
+    const row = el('div',null,'row onward')
+    const other = nextReaction(id)
+    if (other) row.append(other)
+    row.append(button('Weiter →',() => move(advance(book,s)),'primary next'))
+    controls.append(row)
   } else footer.append(el('strong','Ende der Probe'),restart('primary'))
   const last = rewind(book,s.trail)
   if (last) footer.append(button('Zur letzten Wahl',() => move(last)))
