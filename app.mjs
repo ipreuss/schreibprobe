@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-115210'
-import {files} from './files.mjs?v=20261226-115210'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-115450'
+import {files} from './files.mjs?v=20261226-115450'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -448,6 +448,25 @@ function picture(source) {
   img.src = 'data:image/png;base64,'+source.png
   return img
 }
+// Close the field, or carry on with the next answer to the same question.
+function finish(id,answer) {
+  const row = el('div',null,'row finish')
+  const shut = () => { s.editing = s.editing.filter(n => n !== id) }
+  row.append(button('Feld schließen',() => {
+    shut()
+    s.active = id
+    update()
+  },'plain'))
+  if (!answer) return row
+  const routes = possible(book,s)
+  const options = book.byId.get(current()).choices.map(([option]) => option).filter(option => offered(option,routes))
+  const next = options[options.indexOf(id)+1]
+  if (next) row.append(button('Nächste Antwort →',() => {
+    shut()
+    edit(next)
+  }))
+  return row
+}
 function card(id,answer=false,scene=null) {
   const b = book.byId.get(id)
   const active = s.active === id
@@ -502,11 +521,7 @@ function card(id,answer=false,scene=null) {
       }
     }
     if (hidden) content.append(el('small','Fragen bleiben im Manuskript sichtbar.'))
-    content.append(versions(id,area,lead),button('Feld schließen',() => {
-      s.editing = s.editing.filter(n => n !== id)
-      s.active = id
-      update()
-    },'plain'))
+    content.append(versions(id,area,lead),finish(id,answer))
   } else if (!answer) {
     const text = button((play ? spoken(s.text[id]) : s.text[id]) || 'Text schreiben …',() => edit(id),'prose plain')
     text.setAttribute('aria-label',id+' bearbeiten')
