@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-120704'
-import {files} from './files.mjs?v=20261226-120704'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-121022'
+import {files} from './files.mjs?v=20261226-121022'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -134,9 +134,9 @@ window.addEventListener('resize',() => {
   const area = document.activeElement
   if (phone() && area.matches('textarea')) area.scrollIntoView({block:'nearest'})
 })
-function update(field=false,news) {
+function update(field=false) {
   draw()
-  storage.save(news)
+  storage.save()
   focusHere(field)
   if (phone() && comment) $('#'+s.active+' .guide textarea')?.scrollIntoView({block:'nearest'})
 }
@@ -149,28 +149,21 @@ function jump(id) {
 function remember() {
   s.back ??= {setup:s.setup,trail:s.trail}
 }
-// Going on means the author is done here: close the fields on screen and mark
-// changed texts. A status chosen by hand always stays, unchanged texts stay open.
-function leave() {
+// Going on closes the fields on screen. Whether a text is finished is the author's call.
+function onward(trail,writing=false) {
   const {choices=[]} = book.byId.get(current())
   const ids = [current(),...choices.map(([option]) => option)]
   s.editing = s.editing.filter(id => !ids.includes(id))
-  return ids.filter(id => !s.status[id] && s.text[id].trim() && s.text[id] !== book.values[id])
-    .map(id => { s.status[id] = 'Fertig'; return id })
+  move(trail)
+  if (writing) edit(current())
 }
-function onward(trail,writing=false) {
-  const done = leave()
-  const news = done.length ? done.join(', ')+' fertig' : ''
-  move(trail,null,news)
-  if (writing) edit(current(),news)
-}
-function move(trail,before=null,news) {
+function move(trail,before=null) {
   undo = before
   comparing = false
   s.trail = trail
   s.active = current()
   comment = null
-  update(false,news)
+  update()
   window.scrollTo(0,0)
 }
 function preview(path,id,compare=false) {
@@ -309,11 +302,6 @@ function sidebar() {
       else jump(b.id)
     },'plain',s.active === b.id))
   }
-  const open = b => !s.status[b.id] || s.status[b.id] === 'Offen'
-  if (!play && pkg.blocks.some(open)) directory.append(button('Nächste offene Stelle',() => {
-    const i = pkg.blocks.findIndex(b => b.id === place)
-    jump((pkg.blocks.slice(i+1).find(open) || pkg.blocks.find(open)).id)
-  }))
   const setup = details('Vorgeschichte')
   pkg.setup.forEach((axis,j) => {
     const label = el('label',axis.label)
@@ -332,8 +320,7 @@ function sidebar() {
   setup.append(el('small','Ein Wechsel startet am Anfang. Über „Zurück zu meinem Weg“ kommst du wieder hierher.'))
   const display = details('Lesehilfen')
   for (const name of Object.keys(prefs)) display.append(button(name+' überall',() => toggleAll(name),null,prefs[name].size === book.byId.size))
-  const progress = Object.values(s.status).filter(x => x === 'Fertig').length
-  side.replaceChildren(el('span',pkg.id+' · '+pkg.version,'overline'),el('small',progress+' von '+pkg.blocks.length+' fertig'), directory,setup,display)
+  side.replaceChildren(el('span',pkg.id+' · '+pkg.version,'overline'),button('Noch offen: '+unfinished().length+' von '+pkg.blocks.length,overview), directory,setup,display)
   for (const d of [setup, display]) d.open = expanded.includes(d.firstChild.textContent)
   // In the game the same button stands above the text.
   if (s.back && !play) side.prepend(ownWay())
@@ -347,11 +334,11 @@ function ownWay() {
     move(back.trail)
   },'primary')
 }
-function edit(id,news) {
+function edit(id) {
   s.active = id
   if (!s.editing.includes(id)) s.editing.push(id)
   comment = null
-  update(true,news)
+  update(true)
 }
 function field(key,value,change) {
   const area = el('textarea')
@@ -429,6 +416,37 @@ function notes(id) {
   node.append(row,label,area)
   return node
 }
+// Earlier drafts may hold "Rückfrage". Comments cover that now, so it counts as open.
+const unfinished = () => book.pkg.blocks.filter(b => s.status[b.id] !== 'Fertig')
+function finished(id) {
+  const label = el('label',null,'finished')
+  const box = el('input')
+  box.type = 'checkbox'
+  box.checked = s.status[id] === 'Fertig'
+  box.onchange = () => {
+    s.status[id] = box.checked ? 'Fertig' : 'Offen'
+    update()
+  }
+  label.append(box,'Fertig')
+  return label
+}
+function overview() {
+  const open = unfinished()
+  const list = el('div')
+  for (const b of open) {
+    const card = button('',() => {
+      close()
+      if (!play || onStage(b.id)) jump(b.id)
+      else preview(pathsTo(book,s,b.id)[0],b.id)
+    },'way brief')
+    card.append(el('small',caption(b.id)+(s.text[b.id] !== book.values[b.id] ? ' · geändert' : '')),
+      el('span',spoken(s.text[b.id]) || 'Noch kein Text','prose'))
+    list.append(card)
+  }
+  const all = book.pkg.blocks.length
+  dialog(open.length ? 'Noch nicht fertig' : 'Alles fertig',
+    el('p',(all-open.length)+' von '+all+' Texten sind fertig.'+(open.length ? ' Tippe auf einen Text, um dorthin zu springen.' : '')),list)
+}
 function tools(b,node) {
   const {id} = b
   const row = el('div',null,'row tools')
@@ -445,10 +463,7 @@ function tools(b,node) {
     },null,ids.has(id)))
   }
   row.append(button('Kommentar',() => {comment = comment ? null : 'stelle'; update()},null,!!comment),
-    select('Status '+id,statuses,statuses.indexOf(s.status[id] || 'Offen'),i => {
-      s.status[id] = statuses[i]
-      update()
-    }))
+    finished(id),button('Noch offen: '+unfinished().length,overview))
   const several = pathsTo(book,s,id).length > 1
   if (several) row.append(button('Nach anderer Antwort lesen',() => ways(id)))
   else if (!play) row.append(button('Was steht davor?',() => ways(id),'plain'))
@@ -515,7 +530,7 @@ function card(id,answer=false,scene=null) {
   }
   const label = el('div',null,'identifier')
   const noted = s.notes[id]?.text || (onStage(id) && s.notes[edge(parent(id),id)]?.text)
-  label.append(el('b',id),play ? '' : b.title,el('span',(noted ? '✎ ' : '')+(s.status[id] || '')))
+  label.append(el('b',id),play ? '' : b.title,el('span',(noted ? '✎ ' : '')+(s.status[id] === 'Fertig' ? '✓ Fertig' : '')))
   content.append(label)
   if (!play && prefs.Regie.has(id)) content.append(direction(b))
   // The direction always touches what it is about: the text, or the field while writing.

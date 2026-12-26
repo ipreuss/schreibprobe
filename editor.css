@@ -92,6 +92,12 @@ dialog .way {margin:8px 0}
 .way small {display:block; font-weight:normal}
 .way .here {color:var(--rust); font-weight:600}
 .way .prose {display:block; font-size:17px; line-height:1.4; padding:2px 0 0; font-weight:normal}
+.way .prose:hover {background:none}
+.brief {margin:4px 0; padding:6px 12px}
+dialog .brief {margin:4px 0}
+.brief .prose {display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; font-size:16px}
+.finished {border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--green); padding:0 13px; font-size:.92rem; font-weight:550; cursor:pointer; touch-action:manipulation}
+.finished:has(:checked) {background:var(--wash); border-color:var(--green)}
 .finish {justify-content:space-between; margin-top:6px}
 .versions .regie {margin:0 0 4px}
 .paper .answerbox .versions {margin-top:6px}
@@ -213,7 +219,7 @@ dialog:has(aside) form {position:sticky; bottom:0; text-align:right; background:
   label:has(input) {min-height:48px}
   input[type=checkbox] {flex:none}
   .tools {gap:6px}
-  .tools button,.tools select {flex:auto}
+  .tools button,.tools .finished {flex:auto; justify-content:center}
   .context {padding:6px 10px; margin:8px 0}
   .context p.prose {font-size:16px; margin:0}
   dialog {padding:15px; max-height:94dvh; overscroll-behavior:contain}

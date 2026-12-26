@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-120704'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-121022'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -25,14 +25,14 @@ export function files({button, el, dialog, close, refresh}) {
     notice.textContent = message + (version ? ' · Fassung '+version : '')
     notice.classList.toggle('warn',warn)
   }
-  function save(news) {
+  function save() {
     const data = JSON.stringify(state)
     try {
       check(!conflict && localStorage.getItem(key) === saved,
         'Anderer oder beschädigter Zwischenstand. Arbeitsstand als Datei sichern.')
       localStorage.setItem(key,data)
       saved = data
-      report((news ? news+' · ' : '') + (verified === data ? 'Dateikopie geprüft · ' : '') + 'In diesem Browser gespeichert')
+      report((verified === data ? 'Dateikopie geprüft · ' : '') + 'In diesem Browser gespeichert')
     } catch (err) {
       report('Nur im Fenster · '+(err.name === 'Error' ? err.message : 'Speicher nicht verfügbar. Arbeitsstand als Datei sichern.'), true)
     }
@@ -181,19 +181,15 @@ export function files({button, el, dialog, close, refresh}) {
       const md = renderCopy(book,state)
       const values = readCopy(book,md)
       const list = el('div')
-      const unshared = []
       let changed = 0, count = 0
       for (const [id,text] of Object.entries(values)) {
         const qs = questions(text)
-        if (state.status[id] === 'Rückfrage' && !qs.length) unshared.push(id)
         count += qs.length
         if (text !== book.values[id]) changed++
         if (text !== book.values[id] || qs.length) {
           list.append(el('h3',id+' · '+book.byId.get(id).title),el('p',text))
         }
       }
-      if (unshared.length) list.prepend(el('p','Bei '+unshared.join(', ')+
-        ' steht „Rückfrage“, aber die Kopie enthält dort keine Frage. Soll ein Kommentar mit, setze dort den Haken „Mit der Rückgabe mitschicken“.','guide'))
       dialog('Rückgabe prüfen',
         el('p',changed+(changed === 1 ? ' Stelle' : ' Stellen')+' geändert · '+
           count+(count === 1 ? ' Frage. ' : ' Fragen. ')+(count ? 'Vor der Übernahme klären. ' : '')+
