@@ -87,6 +87,11 @@ dialog:has(.reference) form {position:sticky; bottom:0; background:var(--paper);
 .reference details p {margin:4px 8px 20px}
 .guide p {margin:6px 0 10px}
 .guide strong {color:var(--green)}
+.way {display:block; width:100%; text-align:left; margin:8px 0; padding:10px 14px}
+dialog .way {margin:8px 0}
+.way small {display:block; font-weight:normal}
+.way .here {color:var(--rust); font-weight:600}
+.way .prose {display:block; font-size:17px; line-height:1.4; padding:2px 0 0; font-weight:normal}
 .finish {justify-content:space-between; margin-top:6px}
 .versions .regie {margin:0 0 4px}
 .paper .answerbox .versions {margin-top:6px}

@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-120137'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-120704'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')

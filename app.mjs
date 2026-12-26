@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-120137'
-import {files} from './files.mjs?v=20261226-120137'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-120704'
+import {files} from './files.mjs?v=20261226-120704'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -221,22 +221,32 @@ function switchMode(mode) {
 }
 function ways(id) {
   const list = el('div')
-  for (const path of pathsTo(book,s,id)) {
+  const paths = pathsTo(book,s,id)
+  const several = paths.length > 1
+  for (const path of paths) {
     const from = path.trail.at(-2)
     if (!from) {
       list.append(el('p','Hier beginnt die Szene.'))
       continue
     }
-    const box = el('div',null,'context')
-    const answers = path.trail.filter(key => book.answers.has(key))
-    if (answers.length) box.append(details('Gewählte Antworten',
-      ...answers.map(key => el('p',key+' · '+spoken(s.text[key])))))
-    box.append(el('small',path.setup.map((v,i) => book.pkg.setup[i].options[v]).join(' · ')),
-      el('h3',caption(from)),el('p',spoken(s.text[from])),
-      button(edge(from,promptFor(id))+' lesen',() => preview(path,id,true)))
-    list.append(box)
+    // The whole card is the button: what was answered, and the text right before this one.
+    const card = button('',() => preview(path,id,true),'way')
+    card.setAttribute('aria-label',edge(from,promptFor(id))+' lesen')
+    const here = play && onStage(id) && s.trail.at(-2) === from
+    const answer = path.trail.slice(0,-1).findLast(key => book.answers.has(key))
+    const lines = []
+    if (here) lines.push(el('small','So liest du es gerade','here'))
+    path.setup.forEach((v,i) => {
+      const axis = book.pkg.setup[i]
+      if (v !== s.setup[i]) lines.push(el('small',axis.label+': '+axis.options[v]))
+    })
+    if (answer && answer !== from) lines.push(el('small','Antwort: '+spoken(s.text[answer])))
+    lines.push(el('span',spoken(s.text[from]),'prose'))
+    card.append(...lines)
+    list.append(card)
   }
-  dialog('Wie komme ich hierher?',el('p',caption(id)),list)
+  dialog(several ? 'Nach welcher Antwort lesen?' : 'Was steht davor?',
+    el('p',several ? caption(id)+' kommt auf mehreren Wegen vor. Tippe auf einen Text, um zu prüfen, ob deiner auch danach passt.' : caption(id)),list)
 }
 
 function direction(b) {
@@ -438,7 +448,10 @@ function tools(b,node) {
     select('Status '+id,statuses,statuses.indexOf(s.status[id] || 'Offen'),i => {
       s.status[id] = statuses[i]
       update()
-    }),button('Wie komme ich hierher?',() => ways(id),'plain'))
+    }))
+  const several = pathsTo(book,s,id).length > 1
+  if (several) row.append(button('Nach anderer Antwort lesen',() => ways(id)))
+  else if (!play) row.append(button('Was steht davor?',() => ways(id),'plain'))
   node.append(row)
   if (comment) node.append(notes(id))
   const next = book.pkg.blocks[book.pkg.blocks.indexOf(b)+1]
@@ -582,7 +595,9 @@ function comparison(id,prev) {
     tab.setAttribute('aria-label',edge(from,id)+' vergleichen')
     row.append(tab)
   }
-  box.append(el('small',edge(prev,id)),row,el('p',spoken(s.text[prev]),'prose'))
+  box.append(el('small',row.children.length > 1 ? 'Davor steht, je nach Antwort:' : 'Davor steht:'))
+  if (row.children.length > 1) box.append(row)
+  box.append(el('p',spoken(s.text[prev]),'prose'))
   return box
 }
 // Drafts, comments and the chosen background stay, only the reading position moves.
@@ -648,7 +663,6 @@ function game(main) {
   } else footer.append(el('strong','Ende der Probe'),restart('primary'))
   const last = rewind(book,s.trail)
   if (last) footer.append(button('Zur letzten Wahl',() => move(last)))
-  if (pathsTo(book,s,id).length > 1) footer.append(button('Andere Antwort ausprobieren',() => ways(id)))
   if (context) main.append(context)
   main.append(footer)
 }
