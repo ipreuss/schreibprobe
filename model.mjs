@@ -5,6 +5,7 @@ const string = value => typeof value === 'string'
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
 const prefix = (ids, trail) => trail.every((v, i) => ids[i] === v)
 export const edge = (from, to) => from + ' → ' + to
+export const ends = key => key.split(' → ')
 export const spoken = text => text.replace(/[ \t]*\?\?.*$/gm, '').trim()
 export const questions = text => text.match(/\?\?.*$/gm) || []
 export const statuses = ['Offen', 'Fertig', 'Rückfrage']
@@ -134,7 +135,7 @@ export function renderCopy(book, state) {
       'Die erste Zeile bei '+id+' steht ganz zwischen Sternchen und sähe aus wie Regie. Bitte die Sternchen entfernen.')
     for (const [key, note] of Object.entries(state.notes)) {
       // The tick may be set before anything is written.
-      if (!note.share || !note.text.trim() || !(key === id || key.endsWith(' → '+id))) continue
+      if (!note.share || !note.text.trim() || !(key === id || ends(key)[1] === id)) continue
       const where = key === id ? '' : key+' · '
       text += '\n\n?? '+where+note.text.trim().replace(/\s*\n\s*/g,' ')
     }
@@ -154,6 +155,34 @@ export function initial(book) {
 export function possible(book, state) {
   return book.pkg.routes.filter(r => same(r.setup,state.setup) && prefix(r.ids,state.trail))
 }
+// A different setup may offer a different subset of the same question's answers.
+export function offered(book, state) {
+  const routes = possible(book,state)
+  return (book.byId.get(state.trail.at(-1)).choices ?? []).map(([option]) => option)
+    .filter(option => routes.some(r => r.ids[state.trail.length] === option))
+}
+export function nextAnswer(book, state, answer) {
+  const options = offered(book,state)
+  return options[options.indexOf(answer)+1] ?? null
+}
+// From a reaction straight to the reaction to the next answer of the same question.
+export function nextReaction(book, state, id) {
+  const at = state.trail.findLastIndex(key => book.answers.has(key))
+  if (at < 1) return null
+  const from = {...state,trail:state.trail.slice(0,at)}
+  const chosen = state.trail[at]
+  const groups = book.byId.get(from.trail.at(-1)).choices
+  if (!groups.some(group => group[0] === chosen && group.includes(id))) return null
+  const answer = nextAnswer(book,from,chosen)
+  return answer && {answer,trail:advance(book,from,answer)}
+}
+// Comments on one connection are kept under "D08 → D11" and belong to D11.
+export const connections = (state, id) =>
+  Object.keys(state.notes).filter(key => ends(key)[1] === id && state.notes[key].text.trim())
+export const before = (book, id) => [...book.edges].map(ends).filter(([,to]) => to === id).map(([from]) => from)
+// Earlier drafts may hold "Rückfrage". Comments cover that now, so it counts as open.
+export const unfinished = (book, state) => book.pkg.blocks.filter(b => state.status[b.id] !== 'Fertig')
+
 export function validate(book,s) {
   check(['Manuskript','Spiel'].includes(s.mode) && book.byId.has(s.active))
   check(Array.isArray(s.editing) && s.editing.every(id => book.byId.has(id)))

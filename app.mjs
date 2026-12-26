@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-133431'
-import {files} from './files.mjs?v=20261226-133431'
+import {advance, before, connections, edge, ends, nextAnswer, nextReaction, offered, pathsTo, possible, previous, rewind, spoken, questions, unfinished} from './model.mjs?v=20261226-143041'
+import {files} from './files.mjs?v=20261226-143041'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -65,6 +65,7 @@ function refresh(next,state,reset) {
     showRegie = false
     comparing = false
     undo = null
+    place = s.active
     delete $('#background').dataset.place
   }
   draw()
@@ -72,9 +73,7 @@ function refresh(next,state,reset) {
 }
 const current = () => s.trail.at(-1)
 const promptFor = id => book.answers.get(id) || id
-// A different setup may offer a different subset of the same question's answers.
-const offered = (id,routes) => routes.some(r => r.ids[s.trail.length] === id)
-const onStage = id => current() === id || (current() === book.answers.get(id) && offered(id,possible(book,s)))
+const onStage = id => current() === id || offered(book,s).includes(id)
 const parent = id => book.answers.has(id) ? promptFor(id) : s.trail.at(-2)
 const caption = id => id+' · '+book.byId.get(id).title
 
@@ -145,6 +144,11 @@ function jump(id) {
   comment = null
   update()
   $('#'+id).scrollIntoView({block:'start'})
+}
+// Only a passage that is not on screen in the game needs a preview.
+function show(id) {
+  if (!play || onStage(id)) jump(id)
+  else preview(pathsTo(book,s,id)[0],id)
 }
 function remember() {
   s.back ??= {setup:s.setup,trail:s.trail}
@@ -298,10 +302,7 @@ function sidebar() {
   directory.open = !play && !phone()
   for (const b of pkg.blocks) {
     if (!b.section) continue
-    directory.append(button(b.id+'  '+b.section,() => {
-      if (play) preview(pathsTo(book,s,b.id)[0],b.id)
-      else jump(b.id)
-    },'plain',s.active === b.id))
+    directory.append(button(b.id+'  '+b.section,() => show(b.id),'plain',s.active === b.id))
   }
   const setup = details('Vorgeschichte')
   pkg.setup.forEach((axis,j) => {
@@ -321,7 +322,7 @@ function sidebar() {
   setup.append(el('small','Ein Wechsel startet am Anfang. Über „Zurück zu meinem Weg“ kommst du wieder hierher.'))
   const display = details('Lesehilfen')
   for (const name of Object.keys(prefs)) display.append(button(name+' überall',() => toggleAll(name),null,prefs[name].size === book.byId.size))
-  side.replaceChildren(el('span',pkg.id+' · '+pkg.version,'overline'),button('Noch offen: '+unfinished().length+' von '+pkg.blocks.length,overview), directory,setup,display)
+  side.replaceChildren(el('span',pkg.id+' · '+pkg.version,'overline'),button('Noch offen: '+unfinished(book,s).length+' von '+pkg.blocks.length,overview), directory,setup,display)
   for (const d of [setup, display]) d.open = expanded.includes(d.firstChild.textContent)
   // In the game the same button stands above the text.
   if (s.back && !play) side.prepend(ownWay())
@@ -343,7 +344,7 @@ function edit(id) {
 }
 function field(key,value,change) {
   const area = el('textarea')
-  area.id = 'edit-'+key.replaceAll(' → ','-')
+  area.id = 'edit-'+ends(key).join('-')
   area.setAttribute('aria-label',key)
   area.value = value
   area.rows = Math.max(3, value.split('\n').length+2)
@@ -378,22 +379,20 @@ function versions(id,area,lead,answer) {
   box.append(...(answer ? parts.reverse() : parts))
   return box
 }
-// Comments on one connection are kept under "D08 → D11". Show them wherever D11 is open.
-const connections = id => Object.keys(s.notes).filter(key => key.endsWith(' → '+id) && s.notes[key].text.trim())
+// The comment on the text itself, then those on one connection, in both views.
 function notes(id) {
   const node = el('div',null,'guide notes')
   node.append(note(id))
   const here = play && onStage(id) && parent(id) ? edge(parent(id),id) : null
-  const keys = connections(id)
+  const keys = connections(s,id)
   if (here && comment === here && !keys.includes(here)) keys.push(here)
   for (const key of keys) {
-    const from = key.split(' → ')[0]
+    const [from] = ends(key)
     const title = el('p','Nur wenn '+from+' davor steht','connection')
     title.append(el('small',spoken(s.text[from])))
     node.append(title,note(key))
   }
-  const before = [...book.edges].filter(key => key.endsWith(' → '+id)).length
-  if (here && before > 1 && !keys.includes(here)) node.append(button('+ Kommentar nur für den Fall, dass '+parent(id)+' davor steht',() => {
+  if (here && before(book,id).length > 1 && !keys.includes(here)) node.append(button('+ Kommentar nur für den Fall, dass '+parent(id)+' davor steht',() => {
     comment = here
     update()
     $('.notes .note:last-of-type textarea').focus()
@@ -429,8 +428,6 @@ function note(key) {
   node.append(label,area)
   return node
 }
-// Earlier drafts may hold "Rückfrage". Comments cover that now, so it counts as open.
-const unfinished = () => book.pkg.blocks.filter(b => s.status[b.id] !== 'Fertig')
 function finished(id) {
   const label = el('label',null,'finished')
   const box = el('input')
@@ -444,13 +441,12 @@ function finished(id) {
   return label
 }
 function overview() {
-  const open = unfinished()
+  const open = unfinished(book,s)
   const list = el('div')
   for (const b of open) {
     const card = button('',() => {
       close()
-      if (!play || onStage(b.id)) jump(b.id)
-      else preview(pathsTo(book,s,b.id)[0],b.id)
+      show(b.id)
     },'way brief')
     card.append(el('small',caption(b.id)+(s.text[b.id] !== book.values[b.id] ? ' · geändert' : '')),
       el('span',spoken(s.text[b.id]) || 'Noch kein Text','prose'))
@@ -476,7 +472,7 @@ function tools(b,node) {
     },null,ids.has(id)))
   }
   row.append(button('Kommentar',() => {comment = comment ? null : 'stelle'; update()},null,!!comment),
-    finished(id),button('Noch offen: '+unfinished().length,overview))
+    finished(id),button('Noch offen: '+unfinished(book,s).length,overview))
   const several = pathsTo(book,s,id).length > 1
   if (several) row.append(button('Nach anderer Antwort lesen',() => ways(id)))
   else if (!play) row.append(button('Was steht davor?',() => ways(id),'plain'))
@@ -514,9 +510,7 @@ function finish(id,answer) {
     update()
   },'plain'))
   if (!answer) return row
-  const routes = possible(book,s)
-  const options = book.byId.get(current()).choices.map(([option]) => option).filter(option => offered(option,routes))
-  const next = options[options.indexOf(id)+1]
+  const next = nextAnswer(book,s,id)
   if (next) row.append(button('Nächste Antwort →',() => {
     shut()
     edit(next)
@@ -542,7 +536,7 @@ function card(id,answer=false,scene=null) {
     node.append(stage)
   }
   const label = el('div',null,'identifier')
-  const noted = s.notes[id]?.text || connections(id).length
+  const noted = s.notes[id]?.text || connections(s,id).length
   label.append(el('b',id),play ? '' : b.title,el('span',(noted ? '✎ ' : '')+(s.status[id] === 'Fertig' ? '✓ Fertig' : '')))
   content.append(label)
   if (!play && prefs.Regie.has(id)) content.append(direction(b))
@@ -633,22 +627,11 @@ function restart(style) {
   node.setAttribute('aria-label','Zum Anfang')
   return node
 }
-// From a reaction straight to the reaction to the next answer of the same question.
-function nextReaction(id) {
-  const at = s.trail.findLastIndex(key => book.answers.has(key))
-  if (at < 1) return null
-  const prompt = s.trail.slice(0,at)
-  const groups = book.byId.get(prompt.at(-1)).choices
-  if (!groups.some(group => group[0] === s.trail[at] && group.includes(id))) return null
-  const from = {...s,trail:prompt}
-  const routes = possible(book,from)
-  const options = groups.map(([option]) => option).filter(option => routes.some(r => r.ids[at] === option))
-  const next = options[options.indexOf(s.trail[at])+1]
+function otherReaction(id) {
+  const next = nextReaction(book,s,id)
   if (!next) return null
-  const node = button('Nächste Antwort →',() => {
-    onward(advance(book,from,next),s.editing.includes(id))
-  })
-  node.title = next+' · '+spoken(s.text[next])
+  const node = button('Nächste Antwort →',() => onward(next.trail,s.editing.includes(id)))
+  node.title = next.answer+' · '+spoken(s.text[next.answer])
   return node
 }
 function game(main) {
@@ -669,24 +652,27 @@ function game(main) {
   const paper = moment.querySelector('.paper')
   if (prev && comparing) (paper || moment).prepend(comparison(id,prev))
   const footer = el('footer',null,'row')
-  const routes = possible(book,s)
+  const other = otherReaction(id)
   if (choices) {
-    const options = choices.filter(([option]) => offered(option,routes))
+    const options = offered(book,s)
     const count = options.length
     moment.classList.add('choice')
     moment.querySelector('.identifier').append(el('span',count+(count === 1 ? ' Antwort' : ' Antworten'),'answer-count'))
-    for (const [option] of options) {
+    for (const option of options) {
       const container = paper || main
       container.append(card(option,true))
     }
-  } else if (routes[0].ids.length > s.trail.length) {
+  } else if (possible(book,s)[0].ids.length > s.trail.length) {
     const controls = paper || footer
     const row = el('div',null,'row onward')
-    const other = nextReaction(id)
     if (other) row.append(other)
     row.append(button('Weiter →',() => onward(advance(book,s)),'primary next'))
     controls.append(row)
-  } else footer.append(el('strong','Ende der Probe'),restart('primary'))
+  } else {
+    footer.append(el('strong','Ende der Probe'))
+    if (other) footer.append(other)
+    footer.append(restart('primary'))
+  }
   const last = rewind(book,s.trail)
   if (last) footer.append(button('Zur letzten Wahl',() => move(last)))
   if (context) main.append(context)

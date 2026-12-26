@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-133431'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-143041'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -6,17 +6,18 @@ export function files({button, el, dialog, close, refresh}) {
   // confirmed). Without one, Android asks for the microphone first (to offer a recording).
   // The file system picker has no filter and does not ask. Older browsers use the input.
   async function pick(field,receive) {
-    if (field === input) picking(true)
+    picking(field === input ? 'open' : 'check')
     if (/Android/.test(navigator.userAgent) && window.showOpenFilePicker) {
       let handle
       try { [handle] = await window.showOpenFilePicker() }
       catch (err) {
         if (err.name !== 'AbortError') field.click()
-        else picking(false)
+        else picking(null)
         return
       }
       try { await receive(await handle.getFile()) }
       catch (err) { failure(err) }
+      picking(null)
     } else field.click()
   }
   const notice = document.querySelector('#notice')
@@ -68,7 +69,8 @@ export function files({button, el, dialog, close, refresh}) {
     verified = work ? JSON.stringify(state) : null
     refresh(book,state,true)
     save()
-    if (!embedded) return keep(pkg)
+    // Only automatic loads come from the shelf already.
+    if (!embedded && !auto) return keep(pkg)
   }
   function compare(md) {
     check(book, 'Öffne zuerst das zugehörige Originalpaket.')
@@ -81,7 +83,7 @@ export function files({button, el, dialog, close, refresh}) {
     }
     const changed = Object.keys(values).filter(id => values[id] !== state.text[id])
     dialog('Markdown-Kopie öffnen?', el('p','Passende Fassung. Abweichende Stellen '+(changed.join(', ') || '–')+
-      '. Beim Übernehmen werden die Texte ersetzt. Bisherige Kommentare bleiben privat erhalten. Bitte die Fragen in der Kopie prüfen.'),
+      '. Beim Übernehmen werden die Texte ersetzt. Bisherige Kommentare bleiben erhalten, aber ihre Haken zum Mitschicken werden entfernt. Bitte die Fragen in der Kopie prüfen.'),
       button('Entwurf ersetzen',() => {
         if (!confirm('Bisherigen Wortlaut ersetzen? Sichere bei Bedarf zuerst einen Arbeitsstand.')) return
         state.text = values
@@ -113,13 +115,11 @@ export function files({button, el, dialog, close, refresh}) {
         compare(text)
       }
     } catch (err) { failure(err) }
-    picking(false)
+    picking(null)
   }
   async function receive(data) {
     try { await load(await ownHints(data)) }
-    finally {
-      try { await shelf('readwrite',store => store.delete('incoming')) } catch { /* no storage */ }
-    }
+    finally { await forget('incoming') }
   }
   // A work file carries the package it was written with. The directions of the package
   // already in this browser win, so an older work file only brings texts, notes and ticks.
@@ -136,20 +136,20 @@ export function files({button, el, dialog, close, refresh}) {
   // Android may reload the page behind its file dialog, and the choice is lost. Remember
   // the attempt, to say so and to try again from the start page, which needs less memory.
   const mark = 'schreibprobe/dateiauswahl'
-  function picking(on) {
+  function picking(purpose) {
     try {
-      if (on) localStorage.setItem(mark,Date.now())
+      if (purpose) localStorage.setItem(mark,JSON.stringify({purpose,since:Date.now()}))
       else localStorage.removeItem(mark)
     } catch { /* no storage */ }
   }
   function interrupted() {
     try {
-      const since = Date.now()-localStorage.getItem(mark)
-      picking(false)
-      return since < 600000
-    } catch { return false }
+      const {purpose,since} = JSON.parse(localStorage.getItem(mark)) ?? {}
+      picking(null)
+      return Date.now()-since < 600000 ? purpose : null
+    } catch { return null }
   }
-  input.oncancel = () => picking(false)
+  input.oncancel = () => picking(null)
   input.onchange = async () => {
     const file = input.files[0]
     if (file) await open(file)
@@ -164,16 +164,27 @@ export function files({button, el, dialog, close, refresh}) {
       request.onerror = () => reject(request.error)
       request.onsuccess = () => {
         const db = request.result
-        const work = db.transaction('last',mode)
-        const result = use(work.objectStore('last'))
-        work.oncomplete = () => { db.close(); resolve(result.result) }
-        work.onabort = () => { db.close(); reject(work.error) }
+        try {
+          const work = db.transaction('last',mode)
+          const result = use(work.objectStore('last'))
+          work.oncomplete = () => { db.close(); resolve(result.result) }
+          work.onabort = () => { db.close(); reject(work.error) }
+        } catch (err) { db.close(); reject(err) }
       }
     })
   }
+  async function forget(name) {
+    try { await shelf('readwrite',store => store.delete(name)) } catch { /* no storage */ }
+  }
   async function keep(pkg) {
-    try { await shelf('readwrite',store => store.put(pkg,'package')) }
-    catch { report('Nach einem Neuladen musst du die Datei erneut öffnen. Arbeitsstand als Datei sichern.',true) }
+    try {
+      // Together, so that a reload never offers a file again that is already open.
+      await shelf('readwrite',store => { store.delete('incoming'); return store.put(pkg,'package') })
+    } catch {
+      // Better the start page after a reload than an older package without a word.
+      await forget('package')
+      report('Nach einem Neuladen musst du die Datei erneut öffnen. Arbeitsstand als Datei sichern.',true)
+    }
   }
   async function restore() {
     let pkg, incoming
@@ -184,15 +195,24 @@ export function files({button, el, dialog, close, refresh}) {
     } catch { return } // no storage: the start page asks for the file, as before
     if (state) return
     if (incoming) {
+      // One more try only. A file that brings the page down must not do so at every start.
+      // If it does, the next start says that the file did not arrive.
+      picking('open')
+      await forget('incoming')
       try { await receive(incoming) }
       catch (err) { failure(err) }
+      picking(null)
     }
     if (!pkg || state) return
     const resume = () => {
       try { load(pkg,true) }
       catch (err) { failure(err) }
     }
-    if (!lost || incoming) return resume()
+    if (lost !== 'open' || incoming) {
+      resume()
+      if (lost === 'check') report('Neu geladen, die Kopie wurde nicht geprüft. Bitte noch einmal sichern und prüfen.',true)
+      return
+    }
     document.querySelector('main').append(
       el('p','Das Handy hat die Seite während der Dateiauswahl neu geladen. Die Datei ist nicht angekommen. Dein Entwurf ist noch da. Wähle die Datei bitte noch einmal aus.','guide'),
       button('Datei noch einmal auswählen',() => pick(input,open),'primary'),
@@ -200,8 +220,10 @@ export function files({button, el, dialog, close, refresh}) {
   }
   document.querySelector('#open').onclick = () => pick(input,open)
 
+  // Returns the content as a blob: a large file need not stay in memory as text.
   function download(name,content) {
-    const url = URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}))
+    const blob = new Blob([content],{type:'application/octet-stream'})
+    const url = URL.createObjectURL(blob)
     const link = el('a')
     link.href = url
     link.download = name+'-'+new Date().toISOString().replaceAll(':','-')+(name === 'Arbeitsstand' ? '.arbeit' : '.md')
@@ -209,6 +231,7 @@ export function files({button, el, dialog, close, refresh}) {
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url),60000)
+    return blob
   }
   // Verification has its own picker. Neither a cancelled selection nor a
   // different file can ever enter the import path or replace the draft.
@@ -220,8 +243,9 @@ export function files({button, el, dialog, close, refresh}) {
     async function verify(file) {
       try {
         const text = await readText(file)
+        const same = text === await readText(expected)
         if (!picker.closest('dialog[open]')) return
-        if (text === expected) {
+        if (same) {
           done?.()
           dialog('Dateikopie geprüft',el('p',match))
           return
@@ -235,7 +259,9 @@ export function files({button, el, dialog, close, refresh}) {
       const file = picker.files[0]
       if (file) await verify(file)
       picker.value = ''
+      picking(null)
     }
+    picker.oncancel = () => picking(null)
     dialog(title,message,picker,button('Kopie auswählen',() => pick(picker,verify)))
   }
   function review() {
@@ -257,8 +283,7 @@ export function files({button, el, dialog, close, refresh}) {
           count+(count === 1 ? ' Frage. ' : ' Fragen. ')+(count ? 'Vor der Übernahme klären. ' : '')+
           'Private Kommentare, Status, Weg und Bilder bleiben hier.'),
         list, button('Markdown-Kopie sichern',() => {
-          download('Rueckgabe',md)
-          verifyCopy(md,{title:'Kopie prüfen',name:'die Rückgabe (.md)',
+          verifyCopy(download('Rueckgabe',md),{title:'Kopie prüfen',name:'die Rückgabe (.md)',
             intro:'Wähle die gerade gesicherte Markdown-Datei (.md) zum Vergleich aus.',
             match:'Die Datei stimmt bytegenau mit der gesicherten Rückgabe überein.',
             other:text => /^\s*\{/.test(text) ? 'Keine Markdown-Kopie. Wähle die Rückgabe (.md) aus.'
@@ -269,11 +294,10 @@ export function files({button, el, dialog, close, refresh}) {
   const controls = document.querySelector('#files')
   function ready() {
     controls.append(button('Arbeitsstand sichern',() => {
-      const data = JSON.stringify({format:'Arbeitsstand/1',package:book.pkg,state})
       const snapshot = JSON.stringify(state)
-      download('Arbeitsstand',data)
+      const copy = download('Arbeitsstand',JSON.stringify({format:'Arbeitsstand/1',package:book.pkg,state}))
       // Checking only compares. Opening an older file instead would replace the draft.
-      verifyCopy(data,{title:'Arbeitsstand gesichert',name:'den Arbeitsstand (.arbeit)',
+      verifyCopy(copy,{title:'Arbeitsstand gesichert',name:'den Arbeitsstand (.arbeit)',
         intro:'Die Datei liegt in deinen Downloads. Sie enthält auch deine privaten Notizen. Wenn du sichergehen willst, wähle sie zum Vergleich aus.',
         match:'Die Datei ist vollständig. Du kannst damit auf einem anderen Gerät weiterschreiben.',
         other:() => 'Das ist nicht der gerade gesicherte Arbeitsstand. Nimm die neueste Datei.',
