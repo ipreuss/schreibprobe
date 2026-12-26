@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-122512'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-123838'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -6,11 +6,13 @@ export function files({button, el, dialog, close, refresh}) {
   // confirmed). Without one, Android asks for the microphone first (to offer a recording).
   // The file system picker has no filter and does not ask. Older browsers use the input.
   async function pick(field,receive) {
+    if (field === input) picking(true)
     if (/Android/.test(navigator.userAgent) && window.showOpenFilePicker) {
       let handle
       try { [handle] = await window.showOpenFilePicker() }
       catch (err) {
         if (err.name !== 'AbortError') field.click()
+        else picking(false)
         return
       }
       try { await receive(await handle.getFile()) }
@@ -66,7 +68,7 @@ export function files({button, el, dialog, close, refresh}) {
     verified = work ? JSON.stringify(state) : null
     refresh(book,state,true)
     save()
-    if (!embedded) keep(pkg)
+    if (!embedded) return keep(pkg)
   }
   function compare(md) {
     check(book, 'Öffne zuerst das zugehörige Originalpaket.')
@@ -99,10 +101,50 @@ export function files({button, el, dialog, close, refresh}) {
     try {
       const text = await readText(file)
       // Mail and phone apps rename downloads (.md.txt), so look at the content.
-      if (/^\s*\{/.test(text)) load(JSON.parse(text))
-      else compare(text)
+      if (/^\s*\{/.test(text)) {
+        const data = JSON.parse(text)
+        // If the page is reloaded from here on, restore() carries on with this file.
+        try { await shelf('readwrite',store => store.put(data,'incoming')) } catch { /* no storage */ }
+        await receive(data)
+      } else compare(text)
     } catch (err) { failure(err) }
+    picking(false)
   }
+  async function receive(data) {
+    try { await load(await ownHints(data)) }
+    finally {
+      try { await shelf('readwrite',store => store.delete('incoming')) } catch { /* no storage */ }
+    }
+  }
+  // A work file carries the package it was written with. The directions of the package
+  // already in this browser win, so an older work file only brings texts, notes and ticks.
+  async function ownHints(data) {
+    if (data.format !== 'Arbeitsstand/1') return data
+    try {
+      const own = book?.pkg ?? await shelf('readonly',store => store.get('package'))
+      const same = ['id','version','markdown'].every(name => own[name] === data.package[name])
+      if (!same) return data
+      validate(prepare(own),data.state)
+      return {...data,package:own}
+    } catch { return data } // nothing usable here: take the file as it is
+  }
+  // Android may reload the page behind its file dialog, and the choice is lost. Remember
+  // the attempt, to say so and to try again from the start page, which needs less memory.
+  const mark = 'schreibprobe/dateiauswahl'
+  function picking(on) {
+    try {
+      if (on) localStorage.setItem(mark,Date.now())
+      else localStorage.removeItem(mark)
+    } catch { /* no storage */ }
+  }
+  function interrupted() {
+    try {
+      const since = Date.now()-localStorage.getItem(mark)
+      picking(false)
+      return since < 600000
+    } catch { return false }
+  }
+  input.oncancel = () => picking(false)
   input.onchange = async () => {
     const file = input.files[0]
     if (file) await open(file)
@@ -129,12 +171,27 @@ export function files({button, el, dialog, close, refresh}) {
     catch { report('Nach einem Neuladen musst du die Datei erneut öffnen. Arbeitsstand als Datei sichern.',true) }
   }
   async function restore() {
-    let pkg
-    try { pkg = await shelf('readonly',store => store.get('package')) }
-    catch { return } // no storage: the start page asks for the file, as before
+    let pkg, incoming
+    const lost = interrupted()
+    try {
+      incoming = await shelf('readonly',store => store.get('incoming'))
+      pkg = await shelf('readonly',store => store.get('package'))
+    } catch { return } // no storage: the start page asks for the file, as before
+    if (state) return
+    if (incoming) {
+      try { await receive(incoming) }
+      catch (err) { failure(err) }
+    }
     if (!pkg || state) return
-    try { load(pkg,true) }
-    catch (err) { failure(err) }
+    const resume = () => {
+      try { load(pkg,true) }
+      catch (err) { failure(err) }
+    }
+    if (!lost || incoming) return resume()
+    document.querySelector('main').append(
+      el('p','Das Handy hat die Seite während der Dateiauswahl neu geladen. Die Datei ist nicht angekommen. Dein Entwurf ist noch da. Wähle die Datei bitte noch einmal aus.','guide'),
+      button('Datei noch einmal auswählen',() => pick(input,open),'primary'),
+      button('Ohne neue Datei weiterschreiben',resume))
   }
   document.querySelector('#open').onclick = () => pick(input,open)
 

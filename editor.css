@@ -100,8 +100,11 @@ dialog .brief {margin:4px 0}
 .finished:has(:checked) {background:var(--wash); border-color:var(--green)}
 .finish {justify-content:space-between; margin-top:6px}
 .versions .regie {margin:0 0 4px}
-.paper .answerbox .versions {margin-top:6px}
-.paper .answerbox .versions textarea {margin-top:0}
+.paper .answerbox .versions {grid-column:2}
+.paper .answerbox .versions textarea {display:block; min-height:0; margin:0; padding:6px 10px; font-size:17px}
+.paper .answerbox .versions .original {padding:6px 10px; font-size:17px}
+.paper .answerbox .versions .regie {margin:4px 0}
+.paper .answerbox:has(.versions)>.identifier {align-self:start; padding-top:8px}
 .versions .row {gap:4px; margin-bottom:5px}
 .versions button {flex:1}
 .version-pane {position:relative}

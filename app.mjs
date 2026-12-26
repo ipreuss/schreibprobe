@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-122512'
-import {files} from './files.mjs?v=20261226-122512'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-123838'
+import {files} from './files.mjs?v=20261226-123838'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -352,7 +352,8 @@ function field(key,value,change) {
   return area
 }
 // Keep the live textarea (and its selection) in place during comparison.
-function versions(id,area,lead) {
+// An answer turns into the field right where it stands, so everything else follows below.
+function versions(id,area,lead,answer) {
   const box = el('div',null,'versions')
   const tabs = el('div',null,'row')
   const pane = el('div',null,'version-pane')
@@ -373,9 +374,8 @@ function versions(id,area,lead) {
   }
   tabs.append(draft,compare)
   pane.append(area,original)
-  box.append(tabs)
-  if (lead) box.append(lead)
-  box.append(pane)
+  const parts = [tabs,lead,pane].filter(Boolean)
+  box.append(...(answer ? parts.reverse() : parts))
   return box
 }
 function notes(id) {
@@ -538,13 +538,13 @@ function card(id,answer=false,scene=null) {
   const lead = play && (!answer || active) ? regie(b) : null
   const editing = s.editing.includes(id)
   if (lead && !answer && !editing) content.append(lead)
-  if (answer) {
+  if (answer && !editing) {
     const row = el('div',null,'answer')
     const pencil = button('✎',() => edit(id))
     pencil.setAttribute('aria-label',id+' bearbeiten')
     row.append(button(spoken(s.text[id]) || 'Leere Antwort',() => onward(advance(book,s,id)),'prose'),pencil)
     content.append(row)
-    if (lead && !editing) content.append(lead)
+    if (lead) content.append(lead)
   }
   if (editing) {
     // Keep imported questions out of the playable wording, even in an open field.
@@ -552,11 +552,9 @@ function card(id,answer=false,scene=null) {
     const hidden = play && raw.includes('??') ? questions(raw) : null
     const area = field(id,hidden ? spoken(raw) : raw,value => {
       s.text[id] = hidden ? [value,...hidden].join('\n\n') : value
-      if (answer) {
-        node.querySelector('.prose').textContent = spoken(value) || 'Leere Antwort'
-        if (phone()) area.scrollIntoView({block:'nearest'})
-      }
+      if (answer && phone()) area.scrollIntoView({block:'nearest'})
     })
+    if (answer) area.rows = Math.max(2,area.rows-1)
     area.onfocus = () => {
       if (!active) {
         s.active = id
@@ -565,7 +563,7 @@ function card(id,answer=false,scene=null) {
       }
     }
     if (hidden) content.append(el('small','Fragen bleiben im Manuskript sichtbar.'))
-    content.append(versions(id,area,lead),finish(id,answer))
+    content.append(versions(id,area,lead,answer),finish(id,answer))
   } else if (!answer) {
     const text = button((play ? spoken(s.text[id]) : s.text[id]) || 'Text schreiben …',() => edit(id),'prose plain')
     text.setAttribute('aria-label',id+' bearbeiten')
