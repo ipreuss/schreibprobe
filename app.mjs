@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-112828'
-import {files} from './files.mjs?v=20261226-112828'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-113324'
+import {files} from './files.mjs?v=20261226-113324'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -47,7 +47,7 @@ $('dialog').onclose = () => {
   $('#dialog').replaceChildren()
 }
 const phone = () => $('#menu').offsetWidth > 0
-let book, s, play, prefs, views, positions, caret, comment, showPrevious, comparing, place, undo
+let book, s, play, prefs, views, positions, caret, comment, showPrevious, comparing, place, undo, showRegie
 const storage = files({el,button,dialog,close,refresh})
 function refresh(next,state,reset) {
   if (!book) {
@@ -62,6 +62,7 @@ function refresh(next,state,reset) {
     caret = {}
     comment = null
     showPrevious = false
+    showRegie = false
     comparing = false
     undo = null
     delete $('#background').dataset.place
@@ -234,6 +235,18 @@ function direction(b) {
     box.append(line)
   }
   return box
+}
+
+// In the game the direction starts as a two-line strip right above the text.
+// Opened once, it stays open from passage to passage until it is closed again.
+function regie(b) {
+  const node = details('',direction(b))
+  node.className = 'regie'
+  const summary = node.firstChild
+  summary.append(el('b','Regie'),el('span',b.guide))
+  node.open = showRegie
+  node.ontoggle = () => { showRegie = node.open }
+  return node
 }
 
 $('#background').onclick = () => {
@@ -455,7 +468,7 @@ function card(id,answer=false,scene=null) {
   const noted = s.notes[id]?.text || (onStage(id) && s.notes[edge(parent(id),id)]?.text)
   label.append(el('b',id),play ? '' : b.title,el('span',(noted ? '✎ ' : '')+(s.status[id] || '')))
   content.append(label)
-  if (!play && prefs.Regie.has(id)) node.append(direction(b))
+  if (play ? !answer || active : prefs.Regie.has(id)) content.append(play ? regie(b) : direction(b))
   if (answer) {
     const row = el('div',null,'answer')
     const pencil = button('✎',() => edit(id))
@@ -495,7 +508,6 @@ function card(id,answer=false,scene=null) {
   if (!s.editing.includes(id) && prefs.Original.has(id)) {
     node.append(el('p','Original\n'+(play ? spoken(book.values[id]) : book.values[id]),'guide original'))
   }
-  if (play && prefs.Regie.has(id)) node.append(direction(b))
   if (b.caption && !scene) {
     node.append(details('Spielbild ansehen',b.png ? picture(b) : el('p','Bild fehlt.'),el('figcaption',b.caption)))
   }
@@ -587,7 +599,7 @@ function draw() {
     close()
   }
   play = s.mode === 'Spiel'
-  prefs = views[s.mode] ??= {Original:new Set(),Regie:new Set(play ? [] : book.byId.keys())}
+  prefs = views[s.mode] ??= {Original:new Set(),...(!play && {Regie:new Set(book.byId.keys())})}
   $('#modes').replaceChildren(...['Manuskript','Spiel'].map(m => button(m,() => switchMode(m),null,s.mode === m)))
   sidebar()
   const main = $('main')
