@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-112551'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-112828'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -59,8 +59,6 @@ export function files({button, el, dialog, close, refresh}) {
     book = next
     key = nextKey
     state = nextState
-    // Older drafts could leave a return flag on a cleared comment.
-    for (const note of Object.values(state.notes)) if (!note.text.trim()) note.share = false
     saved = raw
     conflict = broken
     verified = work ? JSON.stringify(state) : null
