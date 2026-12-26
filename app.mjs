@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-123838'
-import {files} from './files.mjs?v=20261226-123838'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-132551'
+import {files} from './files.mjs?v=20261226-132551'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -380,16 +380,18 @@ function versions(id,area,lead,answer) {
 }
 function notes(id) {
   const node = el('div',null,'guide')
-  const from = onStage(id) && parent(id)
+  // Only a text that can follow different ones needs the choice between always and just here.
+  const before = play && onStage(id) && parent(id)
+  const from = before && (pathsTo(book,s,id).length > 1 || s.notes[edge(before,id)]?.text.trim()) ? before : null
   const key = from && comment === 'weg' ? edge(from,id) : id
   const row = el('div',null,'row')
   const tab = (title,scope) => button(title,() => {
     comment = scope
     update()
   },null,scope === comment)
-  row.append(tab('Zur Stelle','stelle'))
-  if (from) row.append(tab(edge(from,id),'weg'))
-  else row.append(el('small','Für eine Wegnotiz den Übergang im Spiel öffnen.'))
+  // A pencil marks the side that already holds a comment.
+  const has = scope => s.notes[scope]?.text.trim() ? '✎ ' : ''
+  if (from) row.append(el('span','Dein Kommentar gilt:'),tab(has(id)+'immer','stelle'),tab(has(edge(from,id))+'nur direkt nach '+from,'weg'))
   const note = s.notes[key] ?? {text:'',share:false}
   const label = el('label',null,'sharing')
   const checkbox = el('input')
@@ -414,7 +416,9 @@ function notes(id) {
   const caption = el('span','Mit der Rückgabe mitschicken')
   caption.append(el('small','Ohne Haken bleibt die Notiz privat.'))
   label.append(checkbox,caption)
-  node.append(row,label,area)
+  if (from) node.append(row)
+  if (key !== id) node.append(el('p',from+': '+spoken(s.text[from]),'hint'))
+  node.append(label,area)
   return node
 }
 // Earlier drafts may hold "Rückfrage". Comments cover that now, so it counts as open.

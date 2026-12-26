@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-123838'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-132551'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -106,7 +106,12 @@ export function files({button, el, dialog, close, refresh}) {
         // If the page is reloaded from here on, restore() carries on with this file.
         try { await shelf('readwrite',store => store.put(data,'incoming')) } catch { /* no storage */ }
         await receive(data)
-      } else compare(text)
+      } else {
+        // On the start page the package this copy belongs to may still be waiting.
+        const own = !book && await shelf('readonly',store => store.get('package')).catch(() => null)
+        if (own) load(own,true)
+        compare(text)
+      }
     } catch (err) { failure(err) }
     picking(false)
   }
