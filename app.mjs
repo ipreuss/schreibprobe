@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-121022'
-import {files} from './files.mjs?v=20261226-121022'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-122512'
+import {files} from './files.mjs?v=20261226-122512'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -179,6 +179,7 @@ function preview(path,id,compare=false) {
   update()
   const passage = $('main .compare-paths')
   if (passage) passage.scrollIntoView({block:'start'})
+  else if (id !== current()) $('#'+id).scrollIntoView({block:'center'})
   else window.scrollTo(0,0)
 }
 function switchMode(mode) {
