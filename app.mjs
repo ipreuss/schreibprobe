@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-115955'
-import {files} from './files.mjs?v=20261226-115955'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-120137'
+import {files} from './files.mjs?v=20261226-120137'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -134,9 +134,9 @@ window.addEventListener('resize',() => {
   const area = document.activeElement
   if (phone() && area.matches('textarea')) area.scrollIntoView({block:'nearest'})
 })
-function update(field=false) {
+function update(field=false,news) {
   draw()
-  storage.save()
+  storage.save(news)
   focusHere(field)
   if (phone() && comment) $('#'+s.active+' .guide textarea')?.scrollIntoView({block:'nearest'})
 }
@@ -149,13 +149,28 @@ function jump(id) {
 function remember() {
   s.back ??= {setup:s.setup,trail:s.trail}
 }
-function move(trail,before=null) {
+// Going on means the author is done here: close the fields on screen and mark
+// changed texts. A status chosen by hand always stays, unchanged texts stay open.
+function leave() {
+  const {choices=[]} = book.byId.get(current())
+  const ids = [current(),...choices.map(([option]) => option)]
+  s.editing = s.editing.filter(id => !ids.includes(id))
+  return ids.filter(id => !s.status[id] && s.text[id].trim() && s.text[id] !== book.values[id])
+    .map(id => { s.status[id] = 'Fertig'; return id })
+}
+function onward(trail,writing=false) {
+  const done = leave()
+  const news = done.length ? done.join(', ')+' fertig' : ''
+  move(trail,null,news)
+  if (writing) edit(current(),news)
+}
+function move(trail,before=null,news) {
   undo = before
   comparing = false
   s.trail = trail
   s.active = current()
   comment = null
-  update()
+  update(false,news)
   window.scrollTo(0,0)
 }
 function preview(path,id,compare=false) {
@@ -322,11 +337,11 @@ function ownWay() {
     move(back.trail)
   },'primary')
 }
-function edit(id) {
+function edit(id,news) {
   s.active = id
   if (!s.editing.includes(id)) s.editing.push(id)
   comment = null
-  update(true)
+  update(true,news)
 }
 function field(key,value,change) {
   const area = el('textarea')
@@ -498,7 +513,7 @@ function card(id,answer=false,scene=null) {
     const row = el('div',null,'answer')
     const pencil = button('✎',() => edit(id))
     pencil.setAttribute('aria-label',id+' bearbeiten')
-    row.append(button(spoken(s.text[id]) || 'Leere Antwort',() => move(advance(book,s,id)),'prose'),pencil)
+    row.append(button(spoken(s.text[id]) || 'Leere Antwort',() => onward(advance(book,s,id)),'prose'),pencil)
     content.append(row)
     if (lead && !editing) content.append(lead)
   }
@@ -590,11 +605,7 @@ function nextReaction(id) {
   const next = options[options.indexOf(s.trail[at])+1]
   if (!next) return null
   const node = button('Nächste Antwort →',() => {
-    const writing = s.editing.includes(id)
-    const trail = advance(book,from,next)
-    if (writing) s.editing = [...new Set([...s.editing.filter(key => key !== id),trail.at(-1)])]
-    move(trail)
-    if (writing) focusHere(true)
+    onward(advance(book,from,next),s.editing.includes(id))
   })
   node.title = next+' · '+spoken(s.text[next])
   return node
@@ -632,7 +643,7 @@ function game(main) {
     const row = el('div',null,'row onward')
     const other = nextReaction(id)
     if (other) row.append(other)
-    row.append(button('Weiter →',() => move(advance(book,s)),'primary next'))
+    row.append(button('Weiter →',() => onward(advance(book,s)),'primary next'))
     controls.append(row)
   } else footer.append(el('strong','Ende der Probe'),restart('primary'))
   const last = rewind(book,s.trail)

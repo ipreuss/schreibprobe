@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-115955'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-120137'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -25,14 +25,14 @@ export function files({button, el, dialog, close, refresh}) {
     notice.textContent = message + (version ? ' · Fassung '+version : '')
     notice.classList.toggle('warn',warn)
   }
-  function save() {
+  function save(news) {
     const data = JSON.stringify(state)
     try {
       check(!conflict && localStorage.getItem(key) === saved,
         'Anderer oder beschädigter Zwischenstand. Arbeitsstand als Datei sichern.')
       localStorage.setItem(key,data)
       saved = data
-      report((verified === data ? 'Dateikopie geprüft · ' : '') + 'In diesem Browser gespeichert')
+      report((news ? news+' · ' : '') + (verified === data ? 'Dateikopie geprüft · ' : '') + 'In diesem Browser gespeichert')
     } catch (err) {
       report('Nur im Fenster · '+(err.name === 'Error' ? err.message : 'Speicher nicht verfügbar. Arbeitsstand als Datei sichern.'), true)
     }
