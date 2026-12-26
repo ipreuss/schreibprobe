@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-113324'
-import {files} from './files.mjs?v=20261226-113324'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-113456'
+import {files} from './files.mjs?v=20261226-113456'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {

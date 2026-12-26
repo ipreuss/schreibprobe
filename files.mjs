@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-113324'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-113456'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -18,9 +18,11 @@ export function files({button, el, dialog, close, refresh}) {
     } else field.click()
   }
   const notice = document.querySelector('#notice')
+  const embedded = document.querySelector('#local')
+  const {version} = document.documentElement.dataset
   let book, state, key, saved, verified, conflict
   const report = (message, warn=false) => {
-    notice.textContent = message
+    notice.textContent = message + (version ? ' · Fassung '+version : '')
     notice.classList.toggle('warn',warn)
   }
   function save() {
@@ -64,6 +66,7 @@ export function files({button, el, dialog, close, refresh}) {
     verified = work ? JSON.stringify(state) : null
     refresh(book,state,true)
     save()
+    if (!embedded) keep(pkg)
   }
   function compare(md) {
     check(book, 'Öffne zuerst das zugehörige Originalpaket.')
@@ -104,6 +107,34 @@ export function files({button, el, dialog, close, refresh}) {
     const file = input.files[0]
     if (file) await open(file)
     input.value = ''
+  }
+  // Android may drop the page while another app or the file dialog is in front. Keep the
+  // package next to the draft, so that a reload continues where the author left off.
+  function shelf(mode,use) {
+    return new Promise((resolve,reject) => {
+      const request = indexedDB.open('schreibprobe',1)
+      request.onupgradeneeded = () => request.result.createObjectStore('last')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const work = db.transaction('last',mode)
+        const result = use(work.objectStore('last'))
+        work.oncomplete = () => { db.close(); resolve(result.result) }
+        work.onabort = () => { db.close(); reject(work.error) }
+      }
+    })
+  }
+  async function keep(pkg) {
+    try { await shelf('readwrite',store => store.put(pkg,'package')) }
+    catch { report('Nach einem Neuladen musst du die Datei erneut öffnen. Arbeitsstand als Datei sichern.',true) }
+  }
+  async function restore() {
+    let pkg
+    try { pkg = await shelf('readonly',store => store.get('package')) }
+    catch { return } // no storage: the start page asks for the file, as before
+    if (!pkg || state) return
+    try { load(pkg,true) }
+    catch (err) { failure(err) }
   }
   document.querySelector('#open').onclick = () => pick(input,open)
 
@@ -191,12 +222,11 @@ export function files({button, el, dialog, close, refresh}) {
         done:() => { verified = snapshot; save() }})
     }),button('Rückgabe prüfen',review,'primary'))
   }
-  const embedded = document.querySelector('#local')
   return {save,ready,start() {
     if (embedded) {
       try { load(JSON.parse(embedded.textContent),true) }
       catch (err) { failure(err) }
       embedded.remove()
-    }
+    } else restore()
   }}
 }

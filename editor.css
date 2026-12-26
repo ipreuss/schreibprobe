@@ -4,6 +4,8 @@
   color:var(--ink); background:#f6f3eb; font:16px/1.5 system-ui,sans-serif;
   scroll-padding:145px 0 90px;
 }
+/* Pulling down at the top would reload the page on Android. */
+html,body {overscroll-behavior-y:none}
 * {box-sizing:border-box}
 body,h1,h2,h3,p,figure {margin:0}
 button,select,textarea {font:inherit; border:1px solid var(--line); background:var(--paper); color:var(--green); border-radius:9px; max-width:100%}
