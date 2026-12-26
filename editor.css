@@ -91,6 +91,7 @@ dialog:has(.reference) form {position:sticky; bottom:0; background:var(--paper);
 .version-pane .original {position:absolute; inset:0; overflow:auto; padding:12px; white-space:pre-wrap;
   font:20px/1.58 Georgia,serif; border:1px solid #d6b98a; border-radius:9px}
 .preview-note {justify-content:space-between; margin-bottom:6px}
+.sharing small {display:block; font-weight:normal}
 .sharing {font-size:.92rem; color:var(--green)}
 .sharing:has(:checked) {font-weight:600; color:var(--rust)}
 .identifier .answer-count {white-space:nowrap; color:var(--green)}

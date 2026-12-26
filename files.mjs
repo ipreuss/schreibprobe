@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-112104'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-112551'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -164,7 +164,7 @@ export function files({button, el, dialog, close, refresh}) {
         }
       }
       if (unshared.length) list.prepend(el('p','Bei '+unshared.join(', ')+
-        ' steht „Rückfrage“, aber die Kopie enthält dort keine Frage. Zum Weitergeben den Haken im Kommentar setzen.','guide'))
+        ' steht „Rückfrage“, aber die Kopie enthält dort keine Frage. Soll ein Kommentar mit, setze dort den Haken „Mit der Rückgabe mitschicken“.','guide'))
       dialog('Rückgabe prüfen',
         el('p',changed+(changed === 1 ? ' Stelle' : ' Stellen')+' geändert · '+
           count+(count === 1 ? ' Frage. ' : ' Fragen. ')+(count ? 'Vor der Übernahme klären. ' : '')+

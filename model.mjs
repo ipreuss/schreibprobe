@@ -133,8 +133,8 @@ export function renderCopy(book, state) {
     check(/\n\*/.test(before) || !/^\*[^\n]*\*[ \t]*(\n|$)/.test(text),
       'Die erste Zeile bei '+id+' steht ganz zwischen Sternchen und sähe aus wie Regie. Bitte die Sternchen entfernen.')
     for (const [key, note] of Object.entries(state.notes)) {
-      if (!note.share || !(key === id || key.endsWith(' → '+id))) continue
-      check(note.text.trim(), 'Die Rückfrage bei '+key+' ist leer.')
+      // The tick may be set before anything is written.
+      if (!note.share || !note.text.trim() || !(key === id || key.endsWith(' → '+id))) continue
       const where = key === id ? '' : key+' · '
       text += '\n\n?? '+where+note.text.trim().replace(/\s*\n\s*/g,' ')
     }

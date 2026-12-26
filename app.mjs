@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-112104'
-import {files} from './files.mjs?v=20261226-112104'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-112551'
+import {files} from './files.mjs?v=20261226-112551'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -366,20 +366,14 @@ function notes(id) {
   const label = el('label',null,'sharing')
   const checkbox = el('input')
   checkbox.type = 'checkbox'
-  const status = el('span')
   const area = field('Kommentar '+key,note.text,value => {
     note.text = value
-    if (!value.trim()) note.share = false
     s.notes[key] = note
-    updateSharing()
   })
   function updateSharing() {
     checkbox.checked = note.share
-    checkbox.disabled = !note.text.trim()
-    const message = note.share ? 'In der Rückgabe (??)' : 'Privat · als Rückfrage aufnehmen'
-    if (message !== status.textContent) status.textContent = message
-    area.placeholder = note.share ? 'Frage für die Rückgabe …' : 'Private Notiz …'
-    area.setAttribute('aria-description',note.share ? 'In der Rückgabe' : 'Privat')
+    area.placeholder = note.share ? 'Frage oder Hinweis für die Rückgabe …' : 'Notiz nur für dich …'
+    area.setAttribute('aria-description',note.share ? 'Wird mitgeschickt' : 'Privat')
   }
   checkbox.onchange = () => {
     note.share = checkbox.checked
@@ -388,7 +382,10 @@ function notes(id) {
     storage.save()
   }
   updateSharing()
-  label.append(checkbox,status)
+  // The wording never changes, so the tick always means the same: send this along.
+  const caption = el('span','Mit der Rückgabe mitschicken')
+  caption.append(el('small','Ohne Haken bleibt die Notiz privat.'))
+  label.append(checkbox,caption)
   node.append(row,label,area)
   return node
 }
