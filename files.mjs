@@ -1,4 +1,4 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-111350'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-112104'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
@@ -121,24 +121,23 @@ export function files({button, el, dialog, close, refresh}) {
   }
   // Verification has its own picker. Neither a cancelled selection nor a
   // different file can ever enter the import path or replace the draft.
-  function verifyCopy(md) {
+  function verifyCopy(expected,{title,intro,match,other,name,done}) {
     const picker = input.cloneNode()
     picker.removeAttribute('id')
-    const message = el('p','Wähle die gerade gesicherte Markdown-Datei (.md) zum Vergleich aus.')
+    const message = el('p',intro)
     message.setAttribute('role','status')
     async function verify(file) {
       try {
         const text = await readText(file)
         if (!picker.closest('dialog[open]')) return
-        if (text === md) {
-          dialog('Dateikopie geprüft',el('p','Die Datei stimmt bytegenau mit der gesicherten Rückgabe überein.'))
+        if (text === expected) {
+          done?.()
+          dialog('Dateikopie geprüft',el('p',match))
           return
         }
-        message.textContent = /^\s*\{/.test(text)
-          ? 'Keine Markdown-Kopie. Wähle die Rückgabe (.md) aus. Dein Entwurf bleibt unverändert.'
-          : 'Die Datei weicht von der gesicherten Markdown-Kopie ab. Dein Entwurf bleibt unverändert.'
+        message.textContent = other(text)+' Dein Entwurf bleibt unverändert.'
       } catch {
-        message.textContent = 'Die Datei ist nicht lesbar. Wähle die Rückgabe (.md) aus.'
+        message.textContent = 'Die Datei ist nicht lesbar. Wähle '+name+' aus.'
       }
     }
     picker.onchange = async () => {
@@ -146,7 +145,7 @@ export function files({button, el, dialog, close, refresh}) {
       if (file) await verify(file)
       picker.value = ''
     }
-    dialog('Kopie prüfen',message,picker,button('Kopie auswählen',() => pick(picker,verify)))
+    dialog(title,message,picker,button('Kopie auswählen',() => pick(picker,verify)))
   }
   function review() {
     try {
@@ -172,15 +171,26 @@ export function files({button, el, dialog, close, refresh}) {
           'Private Kommentare, Status, Weg und Bilder bleiben hier.'),
         list, button('Markdown-Kopie sichern',() => {
           download('Rueckgabe',md)
-          verifyCopy(md)
+          verifyCopy(md,{title:'Kopie prüfen',name:'die Rückgabe (.md)',
+            intro:'Wähle die gerade gesicherte Markdown-Datei (.md) zum Vergleich aus.',
+            match:'Die Datei stimmt bytegenau mit der gesicherten Rückgabe überein.',
+            other:text => /^\s*\{/.test(text) ? 'Keine Markdown-Kopie. Wähle die Rückgabe (.md) aus.'
+              : 'Die Datei weicht von der gesicherten Markdown-Kopie ab.'})
         },'primary'))
     } catch (err) { failure(err) }
   }
   const controls = document.querySelector('#files')
   function ready() {
     controls.append(button('Arbeitsstand sichern',() => {
-      download('Arbeitsstand',JSON.stringify({format:'Arbeitsstand/1',package:book.pkg,state}))
-      dialog('Arbeitsstand',el('p','Die Datei enthält auch deine privaten Notizen. Prüfe den Download über „Paket öffnen“, bevor du den Browser wechselst.'))
+      const data = JSON.stringify({format:'Arbeitsstand/1',package:book.pkg,state})
+      const snapshot = JSON.stringify(state)
+      download('Arbeitsstand',data)
+      // Checking only compares. Opening an older file instead would replace the draft.
+      verifyCopy(data,{title:'Arbeitsstand gesichert',name:'den Arbeitsstand (.arbeit)',
+        intro:'Die Datei liegt in deinen Downloads. Sie enthält auch deine privaten Notizen. Wenn du sichergehen willst, wähle sie zum Vergleich aus.',
+        match:'Die Datei ist vollständig. Du kannst damit auf einem anderen Gerät weiterschreiben.',
+        other:() => 'Das ist nicht der gerade gesicherte Arbeitsstand. Nimm die neueste Datei.',
+        done:() => { verified = snapshot; save() }})
     }),button('Rückgabe prüfen',review,'primary'))
   }
   const embedded = document.querySelector('#local')

@@ -90,6 +90,7 @@ dialog:has(.reference) form {position:sticky; bottom:0; background:var(--paper);
 .version-pane textarea[inert] {visibility:hidden}
 .version-pane .original {position:absolute; inset:0; overflow:auto; padding:12px; white-space:pre-wrap;
   font:20px/1.58 Georgia,serif; border:1px solid #d6b98a; border-radius:9px}
+.preview-note {justify-content:space-between; margin-bottom:6px}
 .sharing {font-size:.92rem; color:var(--green)}
 .sharing:has(:checked) {font-weight:600; color:var(--rust)}
 .identifier .answer-count {white-space:nowrap; color:var(--green)}
@@ -152,7 +153,7 @@ input[type=checkbox] {width:20px; height:20px; accent-color:var(--green)}
   .paper .prose {font-size:18px}
 }
 
-#menu,.mobile {display:none}
+#menu {display:none}
 dialog:has(aside) {padding:0 16px}
 dialog aside {position:static; max-height:none; padding:0}
 dialog #files {display:grid; grid-template-columns:1fr; margin:4px 0 16px}
@@ -166,7 +167,7 @@ dialog:has(aside) form {position:sticky; bottom:0; text-align:right; background:
   button,summary {overflow-wrap:anywhere}
   header {gap:4px; justify-content:space-between; padding:4px 2vw}
   #modes:empty,header:has(#background:not([hidden])) :is(.brand,#files),#layout>aside {display:none}
-  #background:not([hidden])+#menu,.mobile {display:inline}
+  #background:not([hidden])+#menu {display:inline}
   #modes {padding:2px; gap:0; flex-wrap:nowrap}
   header button {font-size:clamp(13px,3.8vw,16px); padding:4px clamp(4px,1.7vw,12px)}
   #background svg {display:none}
@@ -205,7 +206,7 @@ dialog:has(aside) form {position:sticky; bottom:0; text-align:right; background:
     position:absolute; top:calc(100% + 8px); right:8px; z-index:1; margin:0; gap:4px;
   }
   .play:has(.choice.illustrated .stage:not(.missing)) .steps button {font-size:.8rem; padding:6px 8px}
-  .play:has(.choice.illustrated .stage:not(.missing)) :is(.title h1,.title:not(.preview) .overline) {
+  .play:has(.choice.illustrated .stage:not(.missing)) :is(.title h1,.title .overline) {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0;
   }
   .play .choice.illustrated {margin-top:0}

@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-111350'
-import {files} from './files.mjs?v=20261226-111350'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-112104'
+import {files} from './files.mjs?v=20261226-112104'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -47,7 +47,7 @@ $('dialog').onclose = () => {
   $('#dialog').replaceChildren()
 }
 const phone = () => $('#menu').offsetWidth > 0
-let book, s, play, prefs, views, positions, caret, comment, showPrevious, comparing, place
+let book, s, play, prefs, views, positions, caret, comment, showPrevious, comparing, place, undo
 const storage = files({el,button,dialog,close,refresh})
 function refresh(next,state,reset) {
   if (!book) {
@@ -63,6 +63,7 @@ function refresh(next,state,reset) {
     comment = null
     showPrevious = false
     comparing = false
+    undo = null
     delete $('#background').dataset.place
   }
   draw()
@@ -147,7 +148,8 @@ function jump(id) {
 function remember() {
   s.back ??= {setup:s.setup,trail:s.trail}
 }
-function move(trail) {
+function move(trail,before=null) {
+  undo = before
   comparing = false
   s.trail = trail
   s.active = current()
@@ -156,6 +158,7 @@ function move(trail) {
   window.scrollTo(0,0)
 }
 function preview(path,id,compare=false) {
+  undo = null
   remember()
   comparing = compare
   s.trail = path.trail
@@ -181,6 +184,7 @@ function switchMode(mode) {
   positions[s.mode] = {active:s.active,top:top()}
   if (mode === 'Spiel' && !onStage(s.active)) {
     comparing = false
+    undo = null
     const path = pathsTo(book,s,s.active)[0]
     remember()
     s.trail = path.trail
@@ -293,13 +297,17 @@ function sidebar() {
   const progress = Object.values(s.status).filter(x => x === 'Fertig').length
   side.replaceChildren(el('span',pkg.id+' · '+pkg.version,'overline'),el('small',progress+' von '+pkg.blocks.length+' fertig'), directory,setup,display)
   for (const d of [setup, display]) d.open = expanded.includes(d.firstChild.textContent)
-  if (s.back) side.prepend(button('Zurück zu meinem Weg',() => {
+  // In the game the same button stands above the text.
+  if (s.back && !play) side.prepend(ownWay())
+}
+function ownWay() {
+  return button('Zurück zu meinem Weg',() => {
     const back = s.back
     s.back = null
     s.setup = back.setup
     s.mode = 'Spiel'
     move(back.trail)
-  },'primary'))
+  },'primary')
 }
 function edit(id) {
   s.active = id
@@ -533,7 +541,7 @@ function comparison(id,prev) {
 }
 // Drafts, comments and the chosen background stay, only the reading position moves.
 function restart(style) {
-  const node = button('↺ ',() => move(s.trail.slice(0,1)),style)
+  const node = button('↺ ',() => move(s.trail.slice(0,1),s.trail),style)
   node.append(el('span','Zum ','wide'),'Anfang')
   node.setAttribute('aria-label','Zum Anfang')
   return node
@@ -587,9 +595,9 @@ function draw() {
   sidebar()
   const main = $('main')
   main.className = play ? 'play' : ''
-  const heading = el('span',s.back ? 'Vorschau' : s.mode,'overline')
-  if (s.back) heading.append(el('span',' · Zurück über Menü','mobile'))
-  const title = el('div',null,s.back ? 'title preview' : 'title')
+  const inPreview = play && s.back
+  const heading = el('span',inPreview ? '' : s.back ? 'Vorschau' : s.mode,'overline')
+  const title = el('div',null,'title')
   title.append(heading,el('h1',book.pkg.title))
   const back = play && previous(book,s.trail)
   if (back) {
@@ -598,8 +606,18 @@ function draw() {
     const steps = el('div',null,'steps')
     steps.append(restart(),step)
     title.append(steps)
+  } else if (play && undo) {
+    // A mistaken tap on "Anfang" must not cost the chosen answers.
+    const steps = el('div',null,'steps')
+    steps.append(button('Wieder zu '+undo.at(-1),() => move(undo)))
+    title.append(steps)
   }
   main.replaceChildren(title)
+  if (inPreview) {
+    const note = el('div',null,'row preview-note')
+    note.append(el('span','Vorschau','overline'),ownWay())
+    main.prepend(note)
+  }
   if (play) game(main)
   else manuscript(main)
   $('header').classList.toggle('manuscript',!play)
