@@ -86,6 +86,9 @@ dialog:has(.reference) form {position:sticky; bottom:0; background:var(--paper);
 .reference details p {margin:4px 8px 20px}
 .guide p {margin:6px 0 10px}
 .guide strong {color:var(--green)}
+.versions .regie {margin:0 0 4px}
+.paper .answerbox .versions {margin-top:6px}
+.paper .answerbox .versions textarea {margin-top:0}
 .versions .row {gap:4px; margin-bottom:5px}
 .versions button {flex:1}
 .version-pane {position:relative}

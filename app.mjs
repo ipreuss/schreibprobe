@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-113456'
-import {files} from './files.mjs?v=20261226-113456'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-114617'
+import {files} from './files.mjs?v=20261226-114617'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -339,7 +339,7 @@ function field(key,value,change) {
   return area
 }
 // Keep the live textarea (and its selection) in place during comparison.
-function versions(id,area) {
+function versions(id,area,lead) {
   const box = el('div',null,'versions')
   const tabs = el('div',null,'row')
   const pane = el('div',null,'version-pane')
@@ -360,7 +360,9 @@ function versions(id,area) {
   }
   tabs.append(draft,compare)
   pane.append(area,original)
-  box.append(tabs,pane)
+  box.append(tabs)
+  if (lead) box.append(lead)
+  box.append(pane)
   return box
 }
 function notes(id) {
@@ -468,15 +470,20 @@ function card(id,answer=false,scene=null) {
   const noted = s.notes[id]?.text || (onStage(id) && s.notes[edge(parent(id),id)]?.text)
   label.append(el('b',id),play ? '' : b.title,el('span',(noted ? '✎ ' : '')+(s.status[id] || '')))
   content.append(label)
-  if (play ? !answer || active : prefs.Regie.has(id)) content.append(play ? regie(b) : direction(b))
+  if (!play && prefs.Regie.has(id)) content.append(direction(b))
+  // The direction always touches what it is about: the text, or the field while writing.
+  const lead = play && (!answer || active) ? regie(b) : null
+  const editing = s.editing.includes(id)
+  if (lead && !answer && !editing) content.append(lead)
   if (answer) {
     const row = el('div',null,'answer')
     const pencil = button('✎',() => edit(id))
     pencil.setAttribute('aria-label',id+' bearbeiten')
     row.append(button(spoken(s.text[id]) || 'Leere Antwort',() => move(advance(book,s,id)),'prose'),pencil)
     content.append(row)
+    if (lead && !editing) content.append(lead)
   }
-  if (s.editing.includes(id)) {
+  if (editing) {
     // Keep imported questions out of the playable wording, even in an open field.
     const raw = s.text[id]
     const hidden = play && raw.includes('??') ? questions(raw) : null
@@ -495,7 +502,7 @@ function card(id,answer=false,scene=null) {
       }
     }
     if (hidden) content.append(el('small','Fragen bleiben im Manuskript sichtbar.'))
-    content.append(versions(id,area),button('Feld schließen',() => {
+    content.append(versions(id,area,lead),button('Feld schließen',() => {
       s.editing = s.editing.filter(n => n !== id)
       s.active = id
       update()
