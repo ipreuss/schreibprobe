@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-110759'
-import {files} from './files.mjs?v=20261226-110759'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-111350'
+import {files} from './files.mjs?v=20261226-111350'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -531,6 +531,13 @@ function comparison(id,prev) {
   box.append(el('small',edge(prev,id)),row,el('p',spoken(s.text[prev]),'prose'))
   return box
 }
+// Drafts, comments and the chosen background stay, only the reading position moves.
+function restart(style) {
+  const node = button('↺ ',() => move(s.trail.slice(0,1)),style)
+  node.append(el('span','Zum ','wide'),'Anfang')
+  node.setAttribute('aria-label','Zum Anfang')
+  return node
+}
 function game(main) {
   const id = current()
   const {choices,scene} = book.byId.get(id)
@@ -562,7 +569,7 @@ function game(main) {
   } else if (routes[0].ids.length > s.trail.length) {
     const controls = paper || footer
     controls.append(button('Weiter →',() => move(advance(book,s)),'primary next'))
-  } else footer.append(el('strong','Ende der Probe'))
+  } else footer.append(el('strong','Ende der Probe'),restart('primary'))
   const last = rewind(book,s.trail)
   if (last) footer.append(button('Zur letzten Wahl',() => move(last)))
   if (pathsTo(book,s,id).length > 1) footer.append(button('Andere Antwort ausprobieren',() => ways(id)))
@@ -588,7 +595,9 @@ function draw() {
   if (back) {
     const step = button('← Zurück',() => move(back))
     step.title = 'Zum vorigen Dialog'
-    title.append(step)
+    const steps = el('div',null,'steps')
+    steps.append(restart(),step)
+    title.append(steps)
   }
   main.replaceChildren(title)
   if (play) game(main)
