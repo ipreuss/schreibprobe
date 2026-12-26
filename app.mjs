@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-132551'
-import {files} from './files.mjs?v=20261226-132551'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions} from './model.mjs?v=20261226-133431'
+import {files} from './files.mjs?v=20261226-133431'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -378,20 +378,30 @@ function versions(id,area,lead,answer) {
   box.append(...(answer ? parts.reverse() : parts))
   return box
 }
+// Comments on one connection are kept under "D08 → D11". Show them wherever D11 is open.
+const connections = id => Object.keys(s.notes).filter(key => key.endsWith(' → '+id) && s.notes[key].text.trim())
 function notes(id) {
-  const node = el('div',null,'guide')
-  // Only a text that can follow different ones needs the choice between always and just here.
-  const before = play && onStage(id) && parent(id)
-  const from = before && (pathsTo(book,s,id).length > 1 || s.notes[edge(before,id)]?.text.trim()) ? before : null
-  const key = from && comment === 'weg' ? edge(from,id) : id
-  const row = el('div',null,'row')
-  const tab = (title,scope) => button(title,() => {
-    comment = scope
+  const node = el('div',null,'guide notes')
+  node.append(note(id))
+  const here = play && onStage(id) && parent(id) ? edge(parent(id),id) : null
+  const keys = connections(id)
+  if (here && comment === here && !keys.includes(here)) keys.push(here)
+  for (const key of keys) {
+    const from = key.split(' → ')[0]
+    const title = el('p','Nur wenn '+from+' davor steht','connection')
+    title.append(el('small',spoken(s.text[from])))
+    node.append(title,note(key))
+  }
+  const before = [...book.edges].filter(key => key.endsWith(' → '+id)).length
+  if (here && before > 1 && !keys.includes(here)) node.append(button('+ Kommentar nur für den Fall, dass '+parent(id)+' davor steht',() => {
+    comment = here
     update()
-  },null,scope === comment)
-  // A pencil marks the side that already holds a comment.
-  const has = scope => s.notes[scope]?.text.trim() ? '✎ ' : ''
-  if (from) row.append(el('span','Dein Kommentar gilt:'),tab(has(id)+'immer','stelle'),tab(has(edge(from,id))+'nur direkt nach '+from,'weg'))
+    $('.notes .note:last-of-type textarea').focus()
+  },'plain'))
+  return node
+}
+function note(key) {
+  const node = el('div',null,'note')
   const note = s.notes[key] ?? {text:'',share:false}
   const label = el('label',null,'sharing')
   const checkbox = el('input')
@@ -416,8 +426,6 @@ function notes(id) {
   const caption = el('span','Mit der Rückgabe mitschicken')
   caption.append(el('small','Ohne Haken bleibt die Notiz privat.'))
   label.append(checkbox,caption)
-  if (from) node.append(row)
-  if (key !== id) node.append(el('p',from+': '+spoken(s.text[from]),'hint'))
   node.append(label,area)
   return node
 }
@@ -534,7 +542,7 @@ function card(id,answer=false,scene=null) {
     node.append(stage)
   }
   const label = el('div',null,'identifier')
-  const noted = s.notes[id]?.text || (onStage(id) && s.notes[edge(parent(id),id)]?.text)
+  const noted = s.notes[id]?.text || connections(id).length
   label.append(el('b',id),play ? '' : b.title,el('span',(noted ? '✎ ' : '')+(s.status[id] === 'Fertig' ? '✓ Fertig' : '')))
   content.append(label)
   if (!play && prefs.Regie.has(id)) content.append(direction(b))

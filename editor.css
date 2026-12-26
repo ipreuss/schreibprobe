@@ -98,6 +98,9 @@ dialog .brief {margin:4px 0}
 .brief .prose {display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; font-size:16px}
 .finished {border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--green); padding:0 13px; font-size:.92rem; font-weight:550; cursor:pointer; touch-action:manipulation}
 .finished:has(:checked) {background:var(--wash); border-color:var(--green)}
+.connection {margin:14px 0 4px; padding-top:10px; border-top:1px solid var(--line); font-weight:600}
+.connection small {display:block; font-weight:normal}
+.notes>button {white-space:normal; text-align:left}
 .finish {justify-content:space-between; margin-top:6px}
 .versions .regie {margin:0 0 4px}
 .paper .answerbox .versions {grid-column:2}
