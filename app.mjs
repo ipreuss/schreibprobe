@@ -1,5 +1,5 @@
-import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs'
-import {files} from './files.mjs'
+import {advance, edge, pathsTo, possible, previous, rewind, spoken, questions, statuses} from './model.mjs?v=20261226-110759'
+import {files} from './files.mjs?v=20261226-110759'
 
 const $ = selector => document.querySelector(selector)
 function el(tag, text, cls) {
@@ -47,7 +47,7 @@ $('dialog').onclose = () => {
   $('#dialog').replaceChildren()
 }
 const phone = () => $('#menu').offsetWidth > 0
-let book, s, play, prefs, views, positions, caret, comment, showPrevious
+let book, s, play, prefs, views, positions, caret, comment, showPrevious, comparing, place
 const storage = files({el,button,dialog,close,refresh})
 function refresh(next,state,reset) {
   if (!book) {
@@ -62,15 +62,59 @@ function refresh(next,state,reset) {
     caret = {}
     comment = null
     showPrevious = false
+    comparing = false
+    delete $('#background').dataset.place
   }
   draw()
   if (s.active !== book.pkg.blocks[0].id) focusHere()
 }
 const current = () => s.trail.at(-1)
 const promptFor = id => book.answers.get(id) || id
-const onStage = id => current() === promptFor(id)
+// A different setup may offer a different subset of the same question's answers.
+const offered = (id,routes) => routes.some(r => r.ids[s.trail.length] === id)
+const onStage = id => current() === id || (current() === book.answers.get(id) && offered(id,possible(book,s)))
 const parent = id => book.answers.has(id) ? promptFor(id) : s.trail.at(-2)
 const caption = id => id+' · '+book.byId.get(id).title
+
+// Scrolling the manuscript must not move the cursor, save or rebuild a card.
+// Keep the two destinations in the header explicit until the user taps one.
+function readingPlace() {
+  if (play || !phone()) return s.active
+  const top = $('header').getBoundingClientRect().bottom
+  const middle = (top + innerHeight) / 2
+  const field = document.activeElement
+  if (field.matches('main textarea')) {
+    const r = field.getBoundingClientRect()
+    if (r.bottom > top && r.top < innerHeight) return field.closest('article').id
+  }
+  let best = s.active, distance = Infinity
+  for (const card of document.querySelectorAll('main article')) {
+    const rect = card.getBoundingClientRect()
+    if (rect.top >= innerHeight) break
+    if (rect.bottom <= top) continue
+    const gap = Math.max(rect.top-middle,middle-rect.bottom,0)
+    if (gap < distance) {
+      best = card.id
+      distance = gap
+      if (!gap) break
+    }
+  }
+  return best
+}
+function markPlace() {
+  if (!book || $('dialog').open) return
+  place = readingPlace()
+  for (const control of [$('#background'),$('#modes button:last-child')]) {
+    if (control.dataset.place === place) continue
+    control.dataset.place = place
+    control.setAttribute('aria-description',caption(place))
+  }
+}
+window.addEventListener('scroll',markPlace,{passive:true})
+window.addEventListener('resize',markPlace)
+document.addEventListener('focusin',event => {
+  if (event.target.matches('main textarea')) markPlace()
+})
 
 function focusHere(field=false,top) {
   const node = $('#'+s.active)
@@ -104,14 +148,16 @@ function remember() {
   s.back ??= {setup:s.setup,trail:s.trail}
 }
 function move(trail) {
+  comparing = false
   s.trail = trail
   s.active = current()
   comment = null
   update()
   window.scrollTo(0,0)
 }
-function preview(path,id) {
+function preview(path,id,compare=false) {
   remember()
+  comparing = compare
   s.trail = path.trail
   s.setup = path.setup
   s.active = id
@@ -119,12 +165,22 @@ function preview(path,id) {
   comment = null
   close()
   update()
-  window.scrollTo(0,0)
+  const passage = $('main .compare-paths')
+  if (passage) passage.scrollIntoView({block:'start'})
+  else window.scrollTo(0,0)
 }
 function switchMode(mode) {
   if (s.mode === mode) return
-  positions[s.mode] = {active:s.active,y:scrollY}
+  if (!play && place !== s.active) {
+    s.active = place
+    comment = null
+  }
+  // The tool row moves when a reader selects a new card by scrolling.
+  // Anchor the return to that card even when the height above it changes.
+  const top = () => $('#'+s.active)?.getBoundingClientRect().top ?? 0
+  positions[s.mode] = {active:s.active,top:top()}
   if (mode === 'Spiel' && !onStage(s.active)) {
+    comparing = false
     const path = pathsTo(book,s,s.active)[0]
     remember()
     s.trail = path.trail
@@ -136,7 +192,12 @@ function switchMode(mode) {
   draw()
   storage.save()
   const pos = positions[mode]
-  focusHere(true,pos?.active === s.active ? pos.y : undefined)
+  // A new scene starts with the prompt. An answer or an open text field
+  // should still be brought into view even on a long page.
+  const start = play && current() === s.active && !$('#edit-'+s.active)
+  const offset = pos?.active === s.active ? scrollY+top()-pos.top : (start ? 0 : undefined)
+  focusHere(true,offset)
+  markPlace()
 }
 function ways(id) {
   const list = el('div')
@@ -152,7 +213,7 @@ function ways(id) {
       ...answers.map(key => el('p',key+' · '+spoken(s.text[key])))))
     box.append(el('small',path.setup.map((v,i) => book.pkg.setup[i].options[v]).join(' · ')),
       el('h3',caption(from)),el('p',spoken(s.text[from])),
-      button(edge(from,promptFor(id))+' lesen',() => preview(path,id)))
+      button(edge(from,promptFor(id))+' lesen',() => preview(path,id,true)))
     list.append(box)
   }
   dialog('Wie komme ich hierher?',el('p',caption(id)),list)
@@ -172,7 +233,7 @@ function direction(b) {
 }
 
 $('#background').onclick = () => {
-  const active = book.byId.get(s.active)
+  const active = book.byId.get(place)
   const {background,topics=[]} = book.pkg
   const body = el('div',null,'reference')
   body.append(el('span','Zur Stelle · '+caption(active.id),'overline'),direction(active),
@@ -206,9 +267,11 @@ function sidebar() {
       else jump(b.id)
     },'plain',s.active === b.id))
   }
-  const i = pkg.blocks.findIndex(b => b.id === s.active)
-  const open = pkg.blocks.slice(i+1).concat(pkg.blocks.slice(0,i+1)).find(b => !s.status[b.id] || s.status[b.id] === 'Offen')
-  if (!play && open) directory.append(button('Nächste offene Stelle',() => jump(open.id)))
+  const open = b => !s.status[b.id] || s.status[b.id] === 'Offen'
+  if (!play && pkg.blocks.some(open)) directory.append(button('Nächste offene Stelle',() => {
+    const i = pkg.blocks.findIndex(b => b.id === place)
+    jump((pkg.blocks.slice(i+1).find(open) || pkg.blocks.find(open)).id)
+  }))
   const setup = details('Vorgeschichte')
   pkg.setup.forEach((axis,j) => {
     const label = el('label',axis.label)
@@ -254,6 +317,31 @@ function field(key,value,change) {
   area.onblur = () => { caret[area.id] = [area.selectionStart,area.selectionEnd] }
   return area
 }
+// Keep the live textarea (and its selection) in place during comparison.
+function versions(id,area) {
+  const box = el('div',null,'versions')
+  const tabs = el('div',null,'row')
+  const pane = el('div',null,'version-pane')
+  const original = el('div',play ? spoken(book.values[id]) : book.values[id],'original')
+  original.hidden = true
+  original.tabIndex = 0
+  const draft = button('Entwurf',() => show(false),null,true)
+  const compare = button('Original',() => show(true),null,false)
+  function show(reading) {
+    const offset = area.scrollTop
+    draft.setAttribute('aria-pressed',String(!reading))
+    compare.setAttribute('aria-pressed',String(reading))
+    original.hidden = !reading
+    area.inert = reading
+    if (reading) original.scrollTop = offset
+    else area.focus({preventScroll:true})
+    box.scrollIntoView({block:'nearest'})
+  }
+  tabs.append(draft,compare)
+  pane.append(area,original)
+  box.append(tabs,pane)
+  return box
+}
 function notes(id) {
   const node = el('div',null,'guide')
   const from = onStage(id) && parent(id)
@@ -267,33 +355,48 @@ function notes(id) {
   if (from) row.append(tab(edge(from,id),'weg'))
   else row.append(el('small','Für eine Wegnotiz den Übergang im Spiel öffnen.'))
   const note = s.notes[key] ?? {text:'',share:false}
-  const area = field('Kommentar '+key,note.text,value => {
-    note.text = value
-    s.notes[key] = note
-  })
-  area.placeholder = 'Private Notiz …'
-  const label = el('label')
+  const label = el('label',null,'sharing')
   const checkbox = el('input')
   checkbox.type = 'checkbox'
-  checkbox.checked = note.share
+  const status = el('span')
+  const area = field('Kommentar '+key,note.text,value => {
+    note.text = value
+    if (!value.trim()) note.share = false
+    s.notes[key] = note
+    updateSharing()
+  })
+  function updateSharing() {
+    checkbox.checked = note.share
+    checkbox.disabled = !note.text.trim()
+    const message = note.share ? 'In der Rückgabe (??)' : 'Privat · als Rückfrage aufnehmen'
+    if (message !== status.textContent) status.textContent = message
+    area.placeholder = note.share ? 'Frage für die Rückgabe …' : 'Private Notiz …'
+    area.setAttribute('aria-description',note.share ? 'In der Rückgabe' : 'Privat')
+  }
   checkbox.onchange = () => {
     note.share = checkbox.checked
     s.notes[key] = note
+    updateSharing()
     storage.save()
   }
-  label.append(checkbox,'Als Rückfrage (??) in die Rückgabe aufnehmen')
-  node.append(row,area,label)
+  updateSharing()
+  label.append(checkbox,status)
+  node.append(row,label,area)
   return node
 }
 function tools(b,node) {
   const {id} = b
   const row = el('div',null,'row tools')
   for (const name of Object.keys(prefs)) {
+    if (name === 'Original' && s.editing.includes(id)) continue
     const ids = prefs[name]
     row.append(button(name,() => {
       if (ids.has(id)) ids.delete(id)
       else ids.add(id)
       update()
+      if (name === 'Original' && ids.has(id)) {
+        $('#'+id+' > .original')?.scrollIntoView({block:'nearest'})
+      }
     },null,ids.has(id)))
   }
   row.append(button('Kommentar',() => {comment = comment ? null : 'stelle'; update()},null,!!comment),
@@ -374,7 +477,7 @@ function card(id,answer=false,scene=null) {
       }
     }
     if (hidden) content.append(el('small','Fragen bleiben im Manuskript sichtbar.'))
-    content.append(area,button('Feld schließen',() => {
+    content.append(versions(id,area),button('Feld schließen',() => {
       s.editing = s.editing.filter(n => n !== id)
       s.active = id
       update()
@@ -384,7 +487,9 @@ function card(id,answer=false,scene=null) {
     text.setAttribute('aria-label',id+' bearbeiten')
     content.append(text)
   }
-  if (prefs.Original.has(id)) node.append(el('p','Original\n'+(play ? spoken(book.values[id]) : book.values[id]),'guide original'))
+  if (!s.editing.includes(id) && prefs.Original.has(id)) {
+    node.append(el('p','Original\n'+(play ? spoken(book.values[id]) : book.values[id]),'guide original'))
+  }
   if (play && prefs.Regie.has(id)) node.append(direction(b))
   if (b.caption && !scene) {
     node.append(details('Spielbild ansehen',b.png ? picture(b) : el('p','Bild fehlt.'),el('figcaption',b.caption)))
@@ -411,12 +516,27 @@ function manuscript(main) {
     })
   }
 }
+function comparison(id,prev) {
+  const box = el('div',null,'context compare-paths')
+  const row = el('div',null,'row')
+  const paths = pathsTo(book,s,s.active)
+  const position = path => book.pkg.blocks.indexOf(book.byId.get(path.trail.at(-2)))
+  for (const path of paths.sort((a,b) => position(a)-position(b))) {
+    const from = path.trail.at(-2)
+    if (!from) continue
+    const tab = button(from,() => preview(path,s.active,true),null,from === prev)
+    tab.setAttribute('aria-label',edge(from,id)+' vergleichen')
+    row.append(tab)
+  }
+  box.append(el('small',edge(prev,id)),row,el('p',spoken(s.text[prev]),'prose'))
+  return box
+}
 function game(main) {
   const id = current()
   const {choices,scene} = book.byId.get(id)
   const prev = s.trail.at(-2)
   let context
-  if (prev && (s.back || pathsTo(book,s,id).length > 1 || book.answers.has(prev))) {
+  if (prev && !comparing && (s.back || pathsTo(book,s,id).length > 1 || book.answers.has(prev))) {
     context = details('Vorheriger Dialog',el('small',edge(prev,id)),el('p',spoken(s.text[prev]),'prose'))
     context.className = 'context'
     context.open = showPrevious
@@ -427,14 +547,17 @@ function game(main) {
   if (scene && !source?.png) main.append(el('p','Spielbild fehlt.','hint'))
   main.append(moment)
   const paper = moment.querySelector('.paper')
+  if (prev && comparing) (paper || moment).prepend(comparison(id,prev))
   const footer = el('footer',null,'row')
   const routes = possible(book,s)
   if (choices) {
-    for (const [option] of choices) {
-      if (routes.some(r => r.ids[s.trail.length] === option)) {
-        const container = paper || main
-        container.append(card(option,true))
-      }
+    const options = choices.filter(([option]) => offered(option,routes))
+    const count = options.length
+    moment.classList.add('choice')
+    moment.querySelector('.identifier').append(el('span',count+(count === 1 ? ' Antwort' : ' Antworten'),'answer-count'))
+    for (const [option] of options) {
+      const container = paper || main
+      container.append(card(option,true))
     }
   } else if (routes[0].ids.length > s.trail.length) {
     const controls = paper || footer
@@ -459,7 +582,7 @@ function draw() {
   main.className = play ? 'play' : ''
   const heading = el('span',s.back ? 'Vorschau' : s.mode,'overline')
   if (s.back) heading.append(el('span',' · Zurück über Menü','mobile'))
-  const title = el('div',null,'title')
+  const title = el('div',null,s.back ? 'title preview' : 'title')
   title.append(heading,el('h1',book.pkg.title))
   const back = play && previous(book,s.trail)
   if (back) {
@@ -470,5 +593,9 @@ function draw() {
   main.replaceChildren(title)
   if (play) game(main)
   else manuscript(main)
+  $('header').classList.toggle('manuscript',!play)
+  $('#background').setAttribute('aria-label','Hintergrund')
+  $('#modes button:last-child').setAttribute('aria-label','Spiel')
+  markPlace()
 }
 storage.start()

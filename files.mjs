@@ -1,12 +1,21 @@
-import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs'
+import {check, initial, prepare, validate, readCopy, renderCopy, questions} from './model.mjs?v=20261226-110759'
 
 export function files({button, el, dialog, close, refresh}) {
   const input = document.querySelector('#file')
-  // Without a type list Android browsers also offer to record sound and ask for the
-  // microphone first. The generic type keeps every file selectable in Chrome there.
-  // Other systems get no list: it could grey out .schreibprobe and .arbeit files.
-  if (/Android/.test(navigator.userAgent)) {
-    input.accept = 'application/octet-stream,application/json,text/markdown,text/plain'
+  // No type list on the input: with one, a phone showed an empty file dialog (cause not
+  // confirmed). Without one, Android asks for the microphone first (to offer a recording).
+  // The file system picker has no filter and does not ask. Older browsers use the input.
+  async function pick(field,receive) {
+    if (/Android/.test(navigator.userAgent) && window.showOpenFilePicker) {
+      let handle
+      try { [handle] = await window.showOpenFilePicker() }
+      catch (err) {
+        if (err.name !== 'AbortError') field.click()
+        return
+      }
+      try { await receive(await handle.getFile()) }
+      catch (err) { failure(err) }
+    } else field.click()
   }
   const notice = document.querySelector('#notice')
   let book, state, key, saved, verified, conflict
@@ -50,6 +59,8 @@ export function files({button, el, dialog, close, refresh}) {
     book = next
     key = nextKey
     state = nextState
+    // Older drafts could leave a return flag on a cleared comment.
+    for (const note of Object.values(state.notes)) if (!note.text.trim()) note.share = false
     saved = raw
     conflict = broken
     verified = work ? JSON.stringify(state) : null
@@ -80,18 +91,23 @@ export function files({button, el, dialog, close, refresh}) {
   function failure(error) {
     dialog('Datei prüfen',el('p',error.name === 'Error' ? error.message : 'Die Datei ist beschädigt oder hat ein unbekanntes Format.'))
   }
-  input.onchange = async () => {
-    const file = input.files[0]
-    input.value = ''
-    if (!file) return
+  async function readText(file) {
+    return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer())
+  }
+  async function open(file) {
     try {
-      const text = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer())
+      const text = await readText(file)
       // Mail and phone apps rename downloads (.md.txt), so look at the content.
       if (/^\s*\{/.test(text)) load(JSON.parse(text))
       else compare(text)
     } catch (err) { failure(err) }
   }
-  document.querySelector('#open').onclick = () => input.click()
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (file) await open(file)
+    input.value = ''
+  }
+  document.querySelector('#open').onclick = () => pick(input,open)
 
   function download(name,content) {
     const url = URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}))
@@ -103,27 +119,60 @@ export function files({button, el, dialog, close, refresh}) {
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url),60000)
   }
+  // Verification has its own picker. Neither a cancelled selection nor a
+  // different file can ever enter the import path or replace the draft.
+  function verifyCopy(md) {
+    const picker = input.cloneNode()
+    picker.removeAttribute('id')
+    const message = el('p','Wähle die gerade gesicherte Markdown-Datei (.md) zum Vergleich aus.')
+    message.setAttribute('role','status')
+    async function verify(file) {
+      try {
+        const text = await readText(file)
+        if (!picker.closest('dialog[open]')) return
+        if (text === md) {
+          dialog('Dateikopie geprüft',el('p','Die Datei stimmt bytegenau mit der gesicherten Rückgabe überein.'))
+          return
+        }
+        message.textContent = /^\s*\{/.test(text)
+          ? 'Keine Markdown-Kopie. Wähle die Rückgabe (.md) aus. Dein Entwurf bleibt unverändert.'
+          : 'Die Datei weicht von der gesicherten Markdown-Kopie ab. Dein Entwurf bleibt unverändert.'
+      } catch {
+        message.textContent = 'Die Datei ist nicht lesbar. Wähle die Rückgabe (.md) aus.'
+      }
+    }
+    picker.onchange = async () => {
+      const file = picker.files[0]
+      if (file) await verify(file)
+      picker.value = ''
+    }
+    dialog('Kopie prüfen',message,picker,button('Kopie auswählen',() => pick(picker,verify)))
+  }
   function review() {
     try {
       const md = renderCopy(book,state)
       const values = readCopy(book,md)
       const list = el('div')
+      const unshared = []
       let changed = 0, count = 0
       for (const [id,text] of Object.entries(values)) {
         const qs = questions(text)
+        if (state.status[id] === 'Rückfrage' && !qs.length) unshared.push(id)
         count += qs.length
         if (text !== book.values[id]) changed++
         if (text !== book.values[id] || qs.length) {
           list.append(el('h3',id+' · '+book.byId.get(id).title),el('p',text))
         }
       }
+      if (unshared.length) list.prepend(el('p','Bei '+unshared.join(', ')+
+        ' steht „Rückfrage“, aber die Kopie enthält dort keine Frage. Zum Weitergeben den Haken im Kommentar setzen.','guide'))
       dialog('Rückgabe prüfen',
-        el('p',changed+' Stellen geändert · '+count+' Fragen. '+(count ? 'Fragen vor der Übernahme klären. ' : '')+
+        el('p',changed+(changed === 1 ? ' Stelle' : ' Stellen')+' geändert · '+
+          count+(count === 1 ? ' Frage. ' : ' Fragen. ')+(count ? 'Vor der Übernahme klären. ' : '')+
           'Private Kommentare, Status, Weg und Bilder bleiben hier.'),
         list, button('Markdown-Kopie sichern',() => {
           download('Rueckgabe',md)
-          dialog('Kopie prüfen',el('p','Öffne die heruntergeladene Markdown-Datei erneut, um sie mit der Rückgabe zu vergleichen.'),
-            button('Kopie auswählen',() => { close(); input.click() }))
+          verifyCopy(md)
         },'primary'))
     } catch (err) { failure(err) }
   }
